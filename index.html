@@ -490,25 +490,34 @@
 
     const DIFFICULTY_CONFIG = {
       easy: {
-        reactionTime: 0.55,
-        aimError: 0.13,
-        fireIntervalMult: 1.55,
-        speed: 7.2,
-        hp: 90
+        reactionTime: 0.45,
+        aimError: 0.105,
+        fireIntervalMult: 1.35,
+        speed: 7.8,
+        hp: 95,
+        leadFactor: 0.42,
+        projectileSpeed: 60,
+        slideChance: 0.25
       },
       normal: {
-        reactionTime: 0.32,
-        aimError: 0.075,
-        fireIntervalMult: 1.15,
-        speed: 9.0,
-        hp: 100
+        reactionTime: 0.25,
+        aimError: 0.055,
+        fireIntervalMult: 1.0,
+        speed: 9.8,
+        hp: 105,
+        leadFactor: 0.72,
+        projectileSpeed: 68,
+        slideChance: 0.55
       },
       pro: {
-        reactionTime: 0.16,
-        aimError: 0.035,
-        fireIntervalMult: 0.85,
-        speed: 11.2,
-        hp: 115
+        reactionTime: 0.13,
+        aimError: 0.025,
+        fireIntervalMult: 0.78,
+        speed: 11.8,
+        hp: 120,
+        leadFactor: 0.92,
+        projectileSpeed: 78,
+        slideChance: 0.85
       }
     };
 
@@ -914,8 +923,14 @@
         vel: new THREE.Vector3(),
         grounded: false,
         strafeDir: Math.random() < 0.5 ? 1 : -1,
-        strafeTimer: 1 + Math.random() * 1.5,
-        fireTimer: cfg.reactionTime + Math.random() * 0.4,
+        strafeTimer: 0.5 + Math.random() * 0.8,
+        fireTimer: cfg.reactionTime + Math.random() * 0.3,
+        burstRemaining: 3,
+        isSliding: false,
+        slideTimer: 0,
+        slideCooldown: 1.5,
+        slideDir: new THREE.Vector3(),
+        flankBias: id % 2 === 0 ? 1 : -1,
         hitFlashTimer: 0,
         walkCycle: Math.random() * Math.PI * 2,
         hpEl,
@@ -1190,6 +1205,24 @@
       bot.hitFlashTimer = 0.1;
       bot.armorMat.emissive.setHex(0xffffff);
       bot.armorMat.emissiveIntensity = 0.7;
+
+      // Reactive Rivals-style evasion when hit (slide dash or counter-strafe jump)
+      const cfg = DIFFICULTY_CONFIG[state.difficulty];
+      if (bot.hp > 0 && !bot.isSliding && bot.slideCooldown <= 0 && Math.random() < cfg.slideChance) {
+        const toPlayer = state.player.pos.clone().sub(bot.group.position).setY(0).normalize();
+        const sideDir = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
+        bot.isSliding = true;
+        bot.slideTimer = 0.42;
+        bot.slideCooldown = 2.4;
+        bot.slideDir.copy(sideDir);
+      } else if (bot.hp > 0 && Math.random() < 0.6) {
+        bot.strafeDir *= -1;
+        bot.strafeTimer = 0.45 + Math.random() * 0.5;
+        if (bot.grounded && Math.random() < 0.45) {
+          bot.vel.y = 9.8;
+          bot.grounded = false;
+        }
+      }
 
       const pct = (bot.hp / bot.maxHp) * 100;
       bot.hpFillEl.style.width = `${pct}%`;
@@ -1758,12 +1791,13 @@
         const wallIntersects = botRaycaster.intersectObjects(arenaGroup.children, false);
         const hasLOS = wallIntersects.length === 0 || wallIntersects[0].distance > distToPlayer;
 
-        // Strafe timer
+        // Slide & strafe timers for agile A-D counter-strafing
+        if (bot.slideCooldown > 0) bot.slideCooldown = Math.max(0, bot.slideCooldown - dt);
         bot.strafeTimer -= dt;
         if (bot.strafeTimer <= 0) {
           bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-          bot.strafeTimer = 0.8 + Math.random() * 1.4;
-          if (bot.grounded && Math.random() < 0.35) {
+          bot.strafeTimer = 0.45 + Math.random() * 0.75;
+          if (bot.grounded && Math.random() < 0.4) {
             bot.vel.y = 9.8;
             bot.grounded = false;
           }
@@ -1772,20 +1806,36 @@
         const forwardXZ = new THREE.Vector3(dirToPlayer.x, 0, dirToPlayer.z).normalize();
         const strafeXZ = new THREE.Vector3(-forwardXZ.z, 0, forwardXZ.x).multiplyScalar(bot.strafeDir);
 
-        const moveVec = new THREE.Vector3();
-        if (!hasLOS || distToPlayer > 22) {
-          moveVec.add(forwardXZ);
-          moveVec.addScaledVector(strafeXZ, 0.55);
-        } else if (distToPlayer < 8) {
-          moveVec.sub(forwardXZ);
-          moveVec.addScaledVector(strafeXZ, 0.95);
+        if (bot.isSliding) {
+          bot.slideTimer -= dt;
+          bot.vel.x = bot.slideDir.x * 17.5;
+          bot.vel.z = bot.slideDir.z * 17.5;
+          bot.group.scale.y += (0.68 - bot.group.scale.y) * Math.min(1, 18 * dt);
+          if (bot.slideTimer <= 0) {
+            bot.isSliding = false;
+          }
         } else {
-          moveVec.addScaledVector(strafeXZ, 1.0);
-        }
-        if (moveVec.lengthSq() > 0) moveVec.normalize();
+          bot.group.scale.y += (1.0 - bot.group.scale.y) * Math.min(1, 15 * dt);
+          const moveVec = new THREE.Vector3();
+          if (!hasLOS) {
+            // Flank around cover obstacles smoothly instead of walking straight into walls
+            const flankXZ = new THREE.Vector3(-forwardXZ.z, 0, forwardXZ.x).multiplyScalar(bot.flankBias);
+            moveVec.addScaledVector(forwardXZ, 0.75);
+            moveVec.addScaledVector(flankXZ, 0.85);
+          } else if (distToPlayer > 22) {
+            moveVec.add(forwardXZ);
+            moveVec.addScaledVector(strafeXZ, 0.65);
+          } else if (distToPlayer < 8) {
+            moveVec.sub(forwardXZ);
+            moveVec.addScaledVector(strafeXZ, 1.0);
+          } else {
+            moveVec.addScaledVector(strafeXZ, 1.0);
+          }
+          if (moveVec.lengthSq() > 0) moveVec.normalize();
 
-        bot.vel.x = moveVec.x * cfg.speed;
-        bot.vel.z = moveVec.z * cfg.speed;
+          bot.vel.x = moveVec.x * cfg.speed;
+          bot.vel.z = moveVec.z * cfg.speed;
+        }
         bot.vel.y -= 26.0 * dt;
 
         bot.group.position.x += bot.vel.x * dt;
@@ -1815,13 +1865,31 @@
         bot.leftLeg.rotation.x = Math.sin(bot.walkCycle) * 0.55;
         bot.rightLeg.rotation.x = -Math.sin(bot.walkCycle) * 0.55;
 
-        // Bot Firing Logic (Fires visible dodgeable plasma rounds!)
+        // Bot Burst Firing Logic with Predictive Leading
         if (hasLOS && !state.roundTransition && state.player.hp > 0) {
           bot.fireTimer -= dt;
           if (bot.fireTimer <= 0) {
-            bot.fireTimer = 0.42 * cfg.fireIntervalMult + Math.random() * 0.25;
-            spawnBotProjectile(botCenter, playerTargetPos, cfg.aimError);
+            const travelTime = distToPlayer / cfg.projectileSpeed;
+            const predictedTarget = playerTargetPos.clone().add(
+              new THREE.Vector3(
+                state.player.vel.x * travelTime * cfg.leadFactor,
+                state.player.vel.y * travelTime * cfg.leadFactor * 0.35,
+                state.player.vel.z * travelTime * cfg.leadFactor
+              )
+            );
+            spawnBotProjectile(botCenter, predictedTarget, cfg.aimError, cfg.projectileSpeed);
+
+            bot.burstRemaining--;
+            if (bot.burstRemaining > 0) {
+              bot.fireTimer = 0.15 * cfg.fireIntervalMult;
+            } else {
+              bot.burstRemaining = 3;
+              bot.fireTimer = 0.62 * cfg.fireIntervalMult + Math.random() * 0.2;
+            }
           }
+        } else {
+          // Reset reaction delay slightly when peeking out of cover
+          bot.fireTimer = Math.max(bot.fireTimer, cfg.reactionTime * 0.6);
         }
 
         // Update Floating Bot HP Bar Position
@@ -1837,7 +1905,7 @@
       }
     }
 
-    function spawnBotProjectile(origin, target, aimError) {
+    function spawnBotProjectile(origin, target, aimError, speed = 68) {
       const dir = target.clone().sub(origin).normalize();
       dir.x += (Math.random() - 0.5) * aimError;
       dir.y += (Math.random() - 0.5) * aimError;
@@ -1853,7 +1921,7 @@
 
       state.projectiles.push({
         mesh,
-        vel: dir.multiplyScalar(54),
+        vel: dir.multiplyScalar(speed),
         life: 2.0,
         damage: 14
       });
@@ -1876,9 +1944,19 @@
           continue;
         }
 
-        // Hit floor/walls or expired
-        const gY = getGroundHeightAt(pr.mesh.position.x, pr.mesh.position.z, pr.mesh.position.y);
-        if (pr.life <= 0 || pr.mesh.position.y <= gY || Math.abs(pr.mesh.position.x) > 38 || Math.abs(pr.mesh.position.z) > 38) {
+        // Hit solid walls/cover or floor
+        let hitWall = false;
+        const px = pr.mesh.position.x, py = pr.mesh.position.y, pz = pr.mesh.position.z;
+        for (const col of state.colliders) {
+          if (col.type === 'box' && px >= col.minX && px <= col.maxX && py >= col.minY && py <= col.maxY && pz >= col.minZ && pz <= col.maxZ) {
+            hitWall = true;
+            break;
+          }
+        }
+
+        const gY = getGroundHeightAt(px, pz, py);
+        if (hitWall || pr.life <= 0 || py <= gY || Math.abs(px) > 38 || Math.abs(pz) > 38) {
+          if (hitWall) spawnImpactSparks(pr.mesh.position, 0xf43f5e, 3);
           scene.remove(pr.mesh);
           state.projectiles.splice(i, 1);
         }
