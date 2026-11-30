@@ -945,40 +945,40 @@
 
     const DIFFICULTY_CONFIG = {
       easy: {
-        maxHp: 105,
-        speed: 7.8,
-        fireIntervalMult: 1.18,
-        spread: 0.064,
-        projectileSpeed: 55,
-        damage: 10,
-        reactionTime: 0.36,
-        leadFactor: 0.45,
-        slideChance: 0.20,
-        burstSize: 4
+        maxHp: 100,
+        speed: 7.6,
+        fireIntervalMult: 1.55,
+        spread: 0.068,
+        projectileSpeed: 52,
+        damage: 6,
+        reactionTime: 0.38,
+        leadFactor: 0.42,
+        slideChance: 0.18,
+        burstSize: 3
       },
       normal: {
-        maxHp: 125,
-        speed: 9.8,
-        fireIntervalMult: 0.88,
-        spread: 0.038,
-        projectileSpeed: 66,
-        damage: 13,
-        reactionTime: 0.22,
-        leadFactor: 0.72,
-        slideChance: 0.34,
-        burstSize: 4
+        maxHp: 115,
+        speed: 9.4,
+        fireIntervalMult: 1.28,
+        spread: 0.044,
+        projectileSpeed: 62,
+        damage: 8,
+        reactionTime: 0.25,
+        leadFactor: 0.68,
+        slideChance: 0.30,
+        burstSize: 3
       },
       pro: {
-        maxHp: 145,
-        speed: 11.4,
-        fireIntervalMult: 0.72,
-        spread: 0.022,
-        projectileSpeed: 76,
-        damage: 16,
-        reactionTime: 0.13,
-        leadFactor: 0.90,
-        slideChance: 0.48,
-        burstSize: 5
+        maxHp: 130,
+        speed: 11.0,
+        fireIntervalMult: 1.05,
+        spread: 0.026,
+        projectileSpeed: 72,
+        damage: 11,
+        reactionTime: 0.16,
+        leadFactor: 0.85,
+        slideChance: 0.42,
+        burstSize: 4
       }
     };
 
@@ -989,16 +989,16 @@
       }
       const isPro = state.difficulty === 'pro';
       return {
-        maxHp: isPro ? 145 : 130,
-        speed: isPro ? 11.2 : 10.0,
-        fireIntervalMult: isPro ? 0.76 : 0.88,
-        spread: isPro ? 0.024 : 0.034,
-        projectileSpeed: 72,
-        damage: isPro ? 16 : 14,
-        reactionTime: 0.15,
-        leadFactor: isPro ? 0.88 : 0.76,
-        slideChance: 0.42,
-        burstSize: 5
+        maxHp: isPro ? 135 : 125,
+        speed: isPro ? 10.8 : 9.8,
+        fireIntervalMult: isPro ? 0.92 : 1.04,
+        spread: isPro ? 0.026 : 0.036,
+        projectileSpeed: 68,
+        damage: isPro ? 13 : 11,
+        reactionTime: 0.18,
+        leadFactor: isPro ? 0.84 : 0.72,
+        slideChance: 0.38,
+        burstSize: 4
       };
     }
 
@@ -2732,9 +2732,9 @@
               b.burstLeft--;
               if (b.burstLeft <= 0) {
                 b.burstLeft = botStats.burstSize;
-                b.fireTimer = (b.team === 'ally' ? 0.34 : 0.42) * botStats.fireIntervalMult;
+                b.fireTimer = (b.team === 'ally' ? 0.40 : 0.58) * botStats.fireIntervalMult;
               } else {
-                b.fireTimer = (b.team === 'ally' ? 0.095 : 0.115) * botStats.fireIntervalMult;
+                b.fireTimer = (b.team === 'ally' ? 0.115 : 0.16) * botStats.fireIntervalMult;
               }
             }
           }
