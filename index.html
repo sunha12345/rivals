@@ -128,9 +128,12 @@
     <!-- Top Scoreboard & Match Info -->
     <div class="flex flex-col items-center">
       <div class="flex items-center gap-3 sm:gap-5 bg-slate-900/80 backdrop-blur-md border border-white/15 px-5 py-2 rounded-2xl shadow-xl">
-        <!-- Player Score -->
+        <!-- Ally Team Score -->
         <div class="flex items-center gap-2.5">
-          <span class="text-xs sm:text-sm font-bold tracking-wider text-sky-400 uppercase">YOU</span>
+          <div class="flex flex-col items-end">
+            <span class="text-xs sm:text-sm font-bold tracking-wider text-sky-400 uppercase">ALLY TEAM</span>
+            <span id="ally-alive-label" class="text-[10px] font-bold text-sky-200/80">1 ALIVE</span>
+          </div>
           <span id="player-score" class="font-display text-2xl sm:text-3xl font-bold text-white bg-sky-500/20 border border-sky-400/40 px-3 py-0.5 rounded-xl">0</span>
         </div>
 
@@ -140,10 +143,13 @@
           <span class="text-[10px] text-slate-400 font-semibold">FIRST TO 5</span>
         </div>
 
-        <!-- Bot Score -->
+        <!-- Enemy Team Score -->
         <div class="flex items-center gap-2.5">
           <span id="bot-score" class="font-display text-2xl sm:text-3xl font-bold text-white bg-rose-500/20 border border-rose-400/40 px-3 py-0.5 rounded-xl">0</span>
-          <span class="text-xs sm:text-sm font-bold tracking-wider text-rose-400 uppercase">BOTS</span>
+          <div class="flex flex-col items-start">
+            <span class="text-xs sm:text-sm font-bold tracking-wider text-rose-400 uppercase">ENEMY TEAM</span>
+            <span id="enemy-alive-label" class="text-[10px] font-bold text-rose-200/80">1 ALIVE</span>
+          </div>
         </div>
       </div>
 
@@ -158,6 +164,22 @@
       </div>
     </div>
 
+    <!-- Third-Person Spectator Banner (Shown when Player dies while Ally Bots are still alive) -->
+    <div id="spectator-banner" class="fixed bottom-6 left-1/2 -translate-x-1/2 pointer-events-auto hidden z-40">
+      <div class="bg-slate-950/90 backdrop-blur-md border-2 border-sky-400/60 px-5 py-3 rounded-2xl shadow-2xl flex flex-col sm:flex-row items-center gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/50 text-sky-300 font-display font-bold text-xs tracking-wider uppercase animate-pulse">
+            👁️ 3인칭 관전 중
+          </span>
+          <span id="spectate-target-name" class="font-display text-lg font-bold text-white">ALLY #1</span>
+          <span id="spectate-target-hp" class="font-display text-sm font-bold text-emerald-400">HP 100</span>
+        </div>
+        <button type="button" id="next-spectate-btn" class="text-xs font-bold bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 border border-sky-400/40 px-3 py-1.5 rounded-xl transition cursor-pointer">
+          다음 아군 시점 (클릭 / SPACE)
+        </button>
+      </div>
+    </div>
+
     <!-- Center Round Announcement Banner -->
     <div id="round-banner" class="fixed left-1/2 top-1/3 -translate-x-1/2 pointer-events-none hidden text-center">
       <div id="round-banner-title" class="font-display text-4xl sm:text-6xl font-black tracking-wider uppercase drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] text-white">
@@ -169,7 +191,7 @@
     </div>
 
     <!-- Bottom HUD: Health/Slide on Left, Weapons/Ammo on Right -->
-    <div class="flex items-end justify-between w-full gap-4">
+    <div id="bottom-player-hud" class="flex items-end justify-between w-full gap-4">
       
       <!-- Bottom Left: HP & Slide Energy -->
       <div class="bg-slate-900/80 backdrop-blur-md border border-white/15 p-3.5 sm:p-4 rounded-2xl shadow-xl w-48 sm:w-64">
@@ -247,13 +269,13 @@
 
       <!-- Match Setup Options -->
       <div class="space-y-4 mb-5">
-        <!-- Bot Count -->
+        <!-- Team Size -->
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">대전 모드 (Bot Count)</label>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">팀 대전 인원 (Team Mode)</label>
           <div class="grid grid-cols-3 gap-2" id="bot-count-group">
             <button type="button" data-count="1" class="mode-btn bg-sky-500/25 border-2 border-sky-400 text-white py-2.5 rounded-xl font-display font-bold text-base transition cursor-pointer">1 vs 1 DUEL</button>
-            <button type="button" data-count="2" class="mode-btn bg-slate-800/80 border border-white/10 text-slate-300 py-2.5 rounded-xl font-display font-bold text-base hover:bg-slate-800 transition cursor-pointer">1 vs 2</button>
-            <button type="button" data-count="3" class="mode-btn bg-slate-800/80 border border-white/10 text-slate-300 py-2.5 rounded-xl font-display font-bold text-base hover:bg-slate-800 transition cursor-pointer">1 vs 3 CHAOS</button>
+            <button type="button" data-count="2" class="mode-btn bg-slate-800/80 border border-white/10 text-slate-300 py-2.5 rounded-xl font-display font-bold text-base hover:bg-slate-800 transition cursor-pointer">2 vs 2 SQUAD</button>
+            <button type="button" data-count="3" class="mode-btn bg-slate-800/80 border border-white/10 text-slate-300 py-2.5 rounded-xl font-display font-bold text-base hover:bg-slate-800 transition cursor-pointer">3 vs 3 TEAM</button>
           </div>
         </div>
 
@@ -532,7 +554,7 @@
     // --------------------------------------------------------------------------
     const state = {
       screen: 'menu', // 'menu' | 'playing' | 'paused' | 'roundEnd' | 'matchEnd'
-      botCount: 1,
+      botCount: 1, // Team size per side (1 = 1v1, 2 = 2v2, 3 = 3v3)
       difficulty: 'normal',
       sensitivity: 1.0,
       round: 1,
@@ -540,7 +562,12 @@
       botScore: 0,
       targetWins: 5,
 
+      spectateBotId: null,
+      spectateYaw: 0,
+      spectatePitch: -0.25,
+
       player: {
+        alive: true,
         pos: new THREE.Vector3(0, 1.75, 24),
         vel: new THREE.Vector3(0, 0, 0),
         yaw: 0,
@@ -684,7 +711,7 @@
     camera.add(muzzleFlash);
 
     // --------------------------------------------------------------------------
-    // 6. ARENA MAP CONSTRUCTION
+    // 6. ARENA MAP CONSTRUCTION (FLOOR, WALLS, COVER, BRIDGE & JUMP PADS)
     // --------------------------------------------------------------------------
     function addArenaBox(x, y, z, w, h, d, material, isWalkable = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -705,98 +732,122 @@
       return mesh;
     }
 
+    function addJumpPad(x, z) {
+      const padGroup = new THREE.Group();
+      padGroup.position.set(x, 0.12, z);
+
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.8, 2.1, 0.24, 20),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.7 })
+      );
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.45, 0.14, 10, 24),
+        new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.1 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.14;
+
+      padGroup.add(base, ring);
+      scene.add(padGroup);
+
+      state.jumpPads.push({
+        pos: new THREE.Vector3(x, 0, z),
+        radius: 2.2,
+        boostY: 16.5,
+        mesh: padGroup
+      });
+    }
+
     function buildArena() {
       const floorTex = createGridTexture('#1e293b', '#334155');
-      floorTex.repeat.set(24, 24);
-      const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.8 });
-
-      const wallTex = createGridTexture('#0f172a', '#1e293b', '#38bdf8');
-      wallTex.repeat.set(16, 3);
-      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.6 });
-
-      const blockTex = createGridTexture('#e2e8f0', '#cbd5e1', '#0ea5e9');
-      blockTex.repeat.set(2, 2);
-      const blockMat = new THREE.MeshStandardMaterial({ map: blockTex, roughness: 0.5 });
-
-      const darkBlockTex = createGridTexture('#334155', '#475569', '#f43f5e');
-      darkBlockTex.repeat.set(2, 2);
-      const darkBlockMat = new THREE.MeshStandardMaterial({ map: darkBlockTex, roughness: 0.5 });
-
-      // Main Arena Floor (76 x 76)
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(76, 76), floorMat);
+      floorTex.repeat.set(19, 19);
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(76, 76),
+        new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85, metalness: 0.1 })
+      );
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
       scene.add(floor);
 
-      // Perimeter Walls
-      addArenaBox(0, 6, -38, 78, 12, 2, wallMat, false);
-      addArenaBox(0, 6, 38, 78, 12, 2, wallMat, false);
-      addArenaBox(-38, 6, 0, 2, 12, 78, wallMat, false);
-      addArenaBox(38, 6, 0, 2, 12, 78, wallMat, false);
+      const wallTex = createGridTexture('#0f172a', '#1e293b', '#38bdf8');
+      wallTex.repeat.set(12, 2);
+      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.6, metalness: 0.3 });
 
-      // Center High-Ground Bridge Platform
-      addArenaBox(0, 1.5, 0, 14, 3.0, 10, blockMat, true);
-      // Stepped Ramps up to Center Platform (West & East)
-      addArenaBox(-9.5, 0.75, 0, 5, 1.5, 6, darkBlockMat, true);
-      addArenaBox(9.5, 0.75, 0, 5, 1.5, 6, darkBlockMat, true);
+      const coverTex = createGridTexture('#334155', '#475569', '#f59e0b');
+      const coverMat = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.5, metalness: 0.25 });
 
-      // Tactical Cover Pillars & Walls (Symmetrical for fair 1v1 / 1v3 duels)
-      // Mid-lane cover blocks
-      addArenaBox(-11, 2.2, 13, 4.5, 4.4, 2.5, blockMat, false);
-      addArenaBox(11, 2.2, 13, 4.5, 4.4, 2.5, blockMat, false);
-      addArenaBox(-11, 2.2, -13, 4.5, 4.4, 2.5, darkBlockMat, false);
-      addArenaBox(11, 2.2, -13, 4.5, 4.4, 2.5, darkBlockMat, false);
+      const allyTrimMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45, metalness: 0.35 });
+      const enemyTrimMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45, metalness: 0.35 });
 
-      // Side Flank Elevated Platforms
-      addArenaBox(-24, 1.25, 0, 8, 2.5, 14, blockMat, true);
-      addArenaBox(24, 1.25, 0, 8, 2.5, 14, blockMat, true);
+      // Outer Arena Perimeter Walls
+      addArenaBox(0, 4, -37.5, 76, 8, 1.5, wallMat, false);
+      addArenaBox(0, 4, 37.5, 76, 8, 1.5, wallMat, false);
+      addArenaBox(-37.5, 4, 0, 1.5, 8, 76, wallMat, false);
+      addArenaBox(37.5, 4, 0, 1.5, 8, 76, wallMat, false);
 
-      // Spawn Protection Cover
-      addArenaBox(0, 1.4, 20, 7, 2.8, 1.8, blockMat, false);
-      addArenaBox(0, 1.4, -20, 7, 2.8, 1.8, darkBlockMat, false);
+      // Central Elevated Bridge & Stepped Ramps
+      addArenaBox(0, 1.6, 0, 14, 3.2, 7.5, coverMat, true);
+      addArenaBox(-9.5, 1.1, 0, 5, 2.2, 6.5, coverMat, true);
+      addArenaBox(-14.5, 0.55, 0, 5, 1.1, 6.5, coverMat, true);
+      addArenaBox(9.5, 1.1, 0, 5, 2.2, 6.5, coverMat, true);
+      addArenaBox(14.5, 0.55, 0, 5, 1.1, 6.5, coverMat, true);
 
-      // Corner Pillars
-      addArenaBox(-23, 3, 23, 4, 6, 4, darkBlockMat, false);
-      addArenaBox(23, 3, 23, 4, 6, 4, darkBlockMat, false);
-      addArenaBox(-23, 3, -23, 4, 6, 4, blockMat, false);
-      addArenaBox(23, 3, -23, 4, 6, 4, blockMat, false);
+      // Center Bridge Low Cover Railings
+      addArenaBox(0, 3.7, 3.3, 6, 1.0, 0.6, allyTrimMat, false);
+      addArenaBox(0, 3.7, -3.3, 6, 1.0, 0.6, enemyTrimMat, false);
 
-      // 4 Glowing Cyan Jump Pads
-      const padPositions = [
-        new THREE.Vector3(-18, 0.15, 18),
-        new THREE.Vector3(18, 0.15, 18),
-        new THREE.Vector3(-18, 0.15, -18),
-        new THREE.Vector3(18, 0.15, -18)
-      ];
-      const padMat = new THREE.MeshStandardMaterial({
-        color: 0x22d3ee,
-        emissive: 0x06b6d4,
-        emissiveIntensity: 0.85,
-        roughness: 0.2
-      });
-      padPositions.forEach(pos => {
-        const padMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.0, 0.3, 20), padMat);
-        padMesh.position.copy(pos);
-        scene.add(padMesh);
-        state.jumpPads.push({ pos, radius: 2.1, boostY: 18.5, mesh: padMesh });
-      });
+      // South Side (Ally Team) Tactical Cover
+      addArenaBox(-11, 1.4, 15, 5.5, 2.8, 2.5, allyTrimMat, true);
+      addArenaBox(11, 1.4, 15, 5.5, 2.8, 2.5, allyTrimMat, true);
+      addArenaBox(0, 1.1, 18, 4.5, 2.2, 2.2, coverMat, true);
+      addArenaBox(-23, 2.2, 8, 4.0, 4.4, 4.0, coverMat, false);
+      addArenaBox(23, 2.2, 8, 4.0, 4.4, 4.0, coverMat, false);
+
+      // North Side (Enemy Team) Tactical Cover
+      addArenaBox(-11, 1.4, -15, 5.5, 2.8, 2.5, enemyTrimMat, true);
+      addArenaBox(11, 1.4, -15, 5.5, 2.8, 2.5, enemyTrimMat, true);
+      addArenaBox(0, 1.1, -18, 4.5, 2.2, 2.2, coverMat, true);
+      addArenaBox(-23, 2.2, -8, 4.0, 4.4, 4.0, coverMat, false);
+      addArenaBox(23, 2.2, -8, 4.0, 4.4, 4.0, coverMat, false);
+
+      // 4 Corner Flank Jump Pads
+      addJumpPad(-25, 21);
+      addJumpPad(25, 21);
+      addJumpPad(-25, -21);
+      addJumpPad(25, -21);
     }
     buildArena();
 
     // --------------------------------------------------------------------------
-    // 7. BOT ENTITY CREATION & AI SYSTEM
+    // 7. BOT ENTITY CREATION & AI SYSTEM (ALLY & ENEMY TEAMS)
     // --------------------------------------------------------------------------
     const worldUiLayer = document.getElementById('world-ui-layer');
 
-    function createBot(index, totalBots) {
+    function createBot(index, totalInTeam, team = 'enemy') {
       const cfg = DIFFICULTY_CONFIG[state.difficulty];
+      const isAlly = team === 'ally';
       const botGroup = new THREE.Group();
 
-      // Torso
-      const torsoMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35, metalness: 0.2 });
-      const armorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.6 });
-      const headMat = new THREE.MeshStandardMaterial({ color: 0xfecdd3, roughness: 0.3 });
-      const visorMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 });
+      // Team-colored armor & visor materials
+      const torsoMat = new THREE.MeshStandardMaterial({
+        color: isAlly ? 0x0284c7 : 0xf43f5e,
+        roughness: 0.35,
+        metalness: 0.25
+      });
+      const armorMat = new THREE.MeshStandardMaterial({
+        color: isAlly ? 0x0f172a : 0x1e293b,
+        roughness: 0.4,
+        metalness: 0.6
+      });
+      const headMat = new THREE.MeshStandardMaterial({
+        color: isAlly ? 0xbae6fd : 0xfecdd3,
+        roughness: 0.3
+      });
+      const visorMat = new THREE.MeshStandardMaterial({
+        color: isAlly ? 0x22d3ee : 0xfbbf24,
+        emissive: isAlly ? 0x06b6d4 : 0xd97706,
+        emissiveIntensity: 0.9
+      });
 
       const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 0.48), torsoMat);
       torso.position.y = 1.15;
@@ -829,24 +880,37 @@
 
       botGroup.add(torso, chestPlate, head, visor, leftLeg, rightLeg, botGun);
 
-      // Spawn spread on North side of arena
-      const offsetX = totalBots === 1 ? 0 : (index - (totalBots - 1) / 2) * 11;
-      botGroup.position.set(offsetX, 0, -25);
+      // Spawn position: Ally bots spawn on South side next to player; Enemy bots spawn on North side
+      if (isAlly) {
+        const allySideOffset = (index % 2 === 0 ? -1 : 1) * (6 + Math.floor(index / 2) * 5);
+        botGroup.position.set(allySideOffset, 0, 26);
+        botGroup.rotation.y = Math.PI;
+      } else {
+        const offsetX = totalInTeam === 1 ? 0 : (index - (totalInTeam - 1) / 2) * 10;
+        botGroup.position.set(offsetX, 0, -25);
+      }
       scene.add(botGroup);
 
       // Floating HP Bar in DOM
+      const labelText = isAlly ? `ALLY #${index + 1}` : `ENEMY #${index + 1}`;
+      const labelColor = isAlly ? 'text-sky-300 border-sky-400/40' : 'text-rose-300 border-rose-400/30';
+      const fillColor = isAlly ? 'bg-sky-400' : 'bg-rose-500';
+
       const hpEl = document.createElement('div');
       hpEl.className = 'absolute -translate-x-1/2 -translate-y-full flex flex-col items-center pointer-events-none';
       hpEl.innerHTML = `
-        <div class="text-[10px] font-display font-bold tracking-wider text-rose-300 bg-slate-950/75 px-1.5 rounded mb-0.5">BOT #${index + 1}</div>
+        <div class="text-[10px] font-display font-bold tracking-wider ${labelColor} bg-slate-950/80 border px-1.5 rounded mb-0.5">${labelText}</div>
         <div class="w-14 h-1.5 bg-slate-900/90 rounded-full overflow-hidden border border-white/20">
-          <div class="bot-hp-fill h-full bg-rose-500 transition-all duration-100" style="width: 100%;"></div>
+          <div class="bot-hp-fill h-full ${fillColor} transition-all duration-100" style="width: 100%;"></div>
         </div>
       `;
       worldUiLayer.appendChild(hpEl);
 
       const botObj = {
+        uid: `${team}-${index}`,
         id: index,
+        team,
+        label: labelText,
         mesh: botGroup,
         torso,
         head,
@@ -862,7 +926,7 @@
         strafeDir: Math.random() < 0.5 ? 1 : -1,
         strafeTimer: 1.0 + Math.random() * 1.2,
         reactionTimer: cfg.reactionTime,
-        fireTimer: 0.5 + Math.random() * 0.4,
+        fireTimer: 0.45 + Math.random() * 0.4,
         burstRemaining: 3,
         slideTimer: 0,
         slideDir: new THREE.Vector3(),
@@ -991,6 +1055,7 @@
 
     function fireWeapon() {
       const p = state.player;
+      if (!p.alive || state.screen !== 'playing') return;
       const w = WEAPONS[p.weaponIndex];
 
       if (p.reloading || p.fireCooldown > 0) return;
@@ -1014,10 +1079,10 @@
       const muzzleWorld = new THREE.Vector3(0.22, -0.16, -0.95);
       muzzleWorld.applyMatrix4(camera.matrixWorld);
 
-      // Collect hittable meshes (bots + arena geometry)
+      // Collect hittable enemy bot meshes (friendly fire disabled on ally bots)
       const botMeshes = [];
       state.bots.forEach(b => {
-        if (b.alive) {
+        if (b.alive && b.team === 'enemy') {
           b.mesh.traverse(child => {
             if (child.userData && child.userData.isBotHitbox) botMeshes.push(child);
           });
@@ -1061,7 +1126,7 @@
             anyHit = true;
             if (isHead) anyHeadshot = true;
 
-            damageBot(bot, dmg, hit.point, isHead);
+            damageBot(bot, dmg, hit.point, isHead, camPos);
           }
         }
 
@@ -1077,12 +1142,14 @@
       }
     }
 
-    function damageBot(bot, amount, hitPoint, isHeadshot) {
+    function damageBot(bot, amount, hitPoint, isHeadshot, attackerPos = null) {
       if (!bot || !bot.alive) return;
       bot.hp = Math.max(0, bot.hp - amount);
       bot.hpFill.style.width = `${(bot.hp / bot.maxHp) * 100}%`;
 
-      spawnFloatingDamage(hitPoint, amount, isHeadshot);
+      if (hitPoint) {
+        spawnFloatingDamage(hitPoint, amount, isHeadshot);
+      }
 
       // Flash bot white briefly
       bot.torso.material.emissive.setHex(0xffffff);
@@ -1099,20 +1166,55 @@
       if (bot.alive && bot.slideTimer <= 0 && Math.random() < cfg.slideChance) {
         bot.slideTimer = 0.42;
         const sideSign = Math.random() < 0.5 ? 1 : -1;
-        const toPlayer = state.player.pos.clone().sub(bot.mesh.position).setY(0).normalize();
-        bot.slideDir.set(-toPlayer.z * sideSign, 0, toPlayer.x * sideSign).normalize();
+        const refPos = attackerPos || state.player.pos;
+        const toAttacker = refPos.clone().sub(bot.mesh.position).setY(0).normalize();
+        if (toAttacker.lengthSq() < 0.001) toAttacker.set(0, 0, 1);
+        bot.slideDir.set(-toAttacker.z * sideSign, 0, toAttacker.x * sideSign).normalize();
       }
 
       if (bot.hp <= 0) {
         bot.alive = false;
         bot.mesh.visible = false;
         bot.hpEl.style.display = 'none';
+        updateAliveCounts();
         checkRoundEnd();
       }
     }
 
+    function enterSpectatorMode() {
+      const aliveAllies = state.bots.filter(b => b.team === 'ally' && b.alive);
+      if (aliveAllies.length === 0) return;
+
+      setAds(false);
+      weaponRig.visible = false;
+      document.getElementById('crosshair-container').classList.add('hidden');
+      document.getElementById('bottom-player-hud').classList.add('hidden');
+      document.getElementById('spectator-banner').classList.remove('hidden');
+
+      state.spectateBotId = aliveAllies[0].uid;
+      state.spectateYaw = state.player.yaw;
+      state.spectatePitch = -0.26;
+      updateSpectatorBanner();
+    }
+
+    function cycleSpectateTarget() {
+      const aliveAllies = state.bots.filter(b => b.team === 'ally' && b.alive);
+      if (aliveAllies.length === 0) return;
+      const curIdx = aliveAllies.findIndex(b => b.uid === state.spectateBotId);
+      const nextBot = aliveAllies[(curIdx + 1) % aliveAllies.length];
+      state.spectateBotId = nextBot.uid;
+      updateSpectatorBanner();
+    }
+
+    function updateSpectatorBanner() {
+      const target = state.bots.find(b => b.uid === state.spectateBotId && b.alive);
+      if (!target) return;
+      document.getElementById('spectate-target-name').textContent = target.label;
+      document.getElementById('spectate-target-hp').textContent = `HP ${target.hp}`;
+    }
+
     function damagePlayer(amount) {
-      if (state.screen !== 'playing') return;
+      if (state.screen !== 'playing' || !state.player.alive) return;
       const p = state.player;
       p.hp = Math.max(0, p.hp - amount);
       updateHud();
@@ -1122,12 +1224,23 @@
       setTimeout(() => { vig.style.opacity = '0'; }, 180);
 
       if (p.hp <= 0) {
-        endRound(false);
+        p.alive = false;
+        state.mouseDown = false;
+        updateAliveCounts();
+
+        const anyAllyAlive = state.bots.some(b => b.team === 'ally' && b.alive);
+        if (anyAllyAlive) {
+          showRoundBanner('ELIMINATED', '아군 봇을 3인칭 시점으로 관전합니다', 'text-sky-300');
+          enterSpectatorMode();
+        } else {
+          endRound(false);
+        }
       }
     }
 
     function startReload() {
       const p = state.player;
+      if (!p.alive) return;
       const w = WEAPONS[p.weaponIndex];
       if (p.reloading || p.ammo[p.weaponIndex] === w.magSize) return;
 
@@ -1140,6 +1253,7 @@
 
     function switchWeapon(idx) {
       const p = state.player;
+      if (!p.alive) return;
       if (idx < 0 || idx >= WEAPONS.length || idx === p.weaponIndex) return;
       p.weaponIndex = idx;
       p.reloading = false;
@@ -1154,12 +1268,19 @@
 
     function setAds(active) {
       const p = state.player;
-      if (p.reloading) active = false;
+      if (!p.alive || p.reloading) active = false;
       p.ads = active;
 
       const isSniper = p.weaponIndex === 1;
       const scopeEl = document.getElementById('scope-overlay');
       const chEl = document.getElementById('crosshair-container');
+
+      if (!p.alive) {
+        scopeEl.classList.add('hidden');
+        chEl.classList.add('hidden');
+        weaponRig.visible = false;
+        return;
+      }
 
       if (active && isSniper) {
         scopeEl.classList.remove('hidden');
@@ -1173,18 +1294,19 @@
     }
 
     // --------------------------------------------------------------------------
-    // 10. BOT AI & PROJECTILES
+    // 10. BOT AI (ALLY & ENEMY) & TEAM PROJECTILES
     // --------------------------------------------------------------------------
-    function spawnBotProjectile(origin, target, aimError, speed = 60) {
+    function spawnTeamProjectile(origin, target, aimError, speed = 60, team = 'enemy') {
       const dir = target.clone().sub(origin).normalize();
       dir.x += (Math.random() - 0.5) * aimError;
       dir.y += (Math.random() - 0.5) * aimError;
       dir.z += (Math.random() - 0.5) * aimError;
       dir.normalize();
 
+      const colorHex = team === 'ally' ? 0x38bdf8 : 0xf43f5e;
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(0.16, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+        new THREE.MeshBasicMaterial({ color: colorHex })
       );
       mesh.position.copy(origin);
       scene.add(mesh);
@@ -1193,25 +1315,75 @@
         mesh,
         vel: dir.multiplyScalar(speed),
         life: 2.0,
-        damage: 12
+        damage: 12,
+        team
       });
+    }
+
+    function findBestTargetForBot(bot) {
+      const botCenter = bot.mesh.position.clone().add(new THREE.Vector3(0, 1.45, 0));
+      const candidates = [];
+
+      if (bot.team === 'enemy') {
+        if (state.player.alive) {
+          candidates.push({
+            type: 'player',
+            pos: state.player.pos.clone().add(new THREE.Vector3(0, -0.25, 0)),
+            vel: state.player.vel.clone()
+          });
+        }
+        state.bots.forEach(other => {
+          if (other.alive && other.team === 'ally') {
+            candidates.push({
+              type: 'bot',
+              bot: other,
+              pos: other.mesh.position.clone().add(new THREE.Vector3(0, 1.35, 0)),
+              vel: other.vel.clone()
+            });
+          }
+        });
+      } else {
+        // Ally bot targets enemy bots
+        state.bots.forEach(other => {
+          if (other.alive && other.team === 'enemy') {
+            candidates.push({
+              type: 'bot',
+              bot: other,
+              pos: other.mesh.position.clone().add(new THREE.Vector3(0, 1.35, 0)),
+              vel: other.vel.clone()
+            });
+          }
+        });
+      }
+
+      if (candidates.length === 0) return null;
+
+      let best = null;
+      let bestScore = Infinity;
+
+      for (let i = 0; i < candidates.length; i++) {
+        const c = candidates[i];
+        const dist = botCenter.distanceTo(c.pos);
+        const blocked = segmentHitsWall(botCenter, c.pos);
+        // Strongly prefer targets with clear Line-of-Sight
+        const score = dist + (blocked ? 35 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          best = { ...c, dist, hasLOS: !blocked };
+        }
+      }
+
+      return best;
     }
 
     function updateBots(dt) {
       const cfg = DIFFICULTY_CONFIG[state.difficulty];
-      const playerPos = state.player.pos;
 
       state.bots.forEach(bot => {
         if (!bot.alive) return;
 
         const botPos = bot.mesh.position;
-        const toPlayer = playerPos.clone().sub(botPos);
-        const horizDist = Math.hypot(toPlayer.x, toPlayer.z);
-        const forward = new THREE.Vector3(toPlayer.x, 0, toPlayer.z).normalize();
-        const right = new THREE.Vector3(-forward.z, 0, forward.x);
-
-        // Rotate bot toward player
-        bot.mesh.rotation.y = Math.atan2(forward.x, forward.z);
+        const target = findBestTargetForBot(bot);
 
         // Strafe direction switch timer
         bot.strafeTimer -= dt;
@@ -1224,26 +1396,79 @@
           }
         }
 
-        // Movement calculation
-        let moveVec = new THREE.Vector3();
-        if (bot.slideTimer > 0) {
-          bot.slideTimer -= dt;
-          moveVec.copy(bot.slideDir).multiplyScalar(cfg.speed * 1.55);
-          bot.mesh.scale.y = 0.68;
-        } else {
-          bot.mesh.scale.y = 1.0;
-          // Maintain ideal combat spacing (~14-22m)
-          let forwardWeight = 0;
-          if (horizDist > 21) forwardWeight = 0.85;
-          else if (horizDist < 10) forwardWeight = -0.65;
+        let hasLOS = false;
 
-          moveVec.addScaledVector(forward, forwardWeight);
-          moveVec.addScaledVector(right, bot.strafeDir * 0.85);
-          if (moveVec.lengthSq() > 0) moveVec.normalize().multiplyScalar(cfg.speed);
+        if (target) {
+          const toTarget = target.pos.clone().sub(botPos);
+          const horizDist = Math.hypot(toTarget.x, toTarget.z);
+          const forward = new THREE.Vector3(toTarget.x, 0, toTarget.z).normalize();
+          if (forward.lengthSq() > 0.0001) {
+            bot.mesh.rotation.y = Math.atan2(forward.x, forward.z);
+          }
+          const right = new THREE.Vector3(-forward.z, 0, forward.x);
+
+          // Movement calculation
+          let moveVec = new THREE.Vector3();
+          if (bot.slideTimer > 0) {
+            bot.slideTimer -= dt;
+            moveVec.copy(bot.slideDir).multiplyScalar(cfg.speed * 1.55);
+            bot.mesh.scale.y = 0.68;
+          } else {
+            bot.mesh.scale.y = 1.0;
+            let forwardWeight = 0;
+            if (horizDist > 21) forwardWeight = 0.85;
+            else if (horizDist < 10) forwardWeight = -0.65;
+
+            moveVec.addScaledVector(forward, forwardWeight);
+            moveVec.addScaledVector(right, bot.strafeDir * 0.85);
+
+            // Friendly bot separation so teammates don't overlap
+            state.bots.forEach(mate => {
+              if (mate !== bot && mate.alive && mate.team === bot.team) {
+                const away = botPos.clone().sub(mate.mesh.position).setY(0);
+                const d = away.length();
+                if (d > 0.01 && d < 2.6) {
+                  moveVec.addScaledVector(away.normalize(), (2.6 - d) * 0.8);
+                }
+              }
+            });
+
+            if (moveVec.lengthSq() > 0) moveVec.normalize().multiplyScalar(cfg.speed);
+          }
+
+          bot.vel.x = moveVec.x;
+          bot.vel.z = moveVec.z;
+
+          // Shooting at target
+          const botCenter = botPos.clone().add(new THREE.Vector3(0, 1.45, 0));
+          hasLOS = target.hasLOS;
+
+          if (hasLOS) {
+            bot.reactionTimer -= dt;
+            if (bot.reactionTimer <= 0) {
+              bot.fireTimer -= dt;
+              if (bot.fireTimer <= 0) {
+                const travelTime = horizDist / cfg.projectileSpeed;
+                const predictedTarget = target.pos.clone().addScaledVector(target.vel, travelTime * cfg.leadFactor);
+                spawnTeamProjectile(botCenter, predictedTarget, cfg.aimError, cfg.projectileSpeed, bot.team);
+
+                bot.burstRemaining--;
+                if (bot.burstRemaining > 0) {
+                  bot.fireTimer = 0.18 * cfg.fireIntervalMult;
+                } else {
+                  bot.burstRemaining = 3;
+                  bot.fireTimer = 0.75 * cfg.fireIntervalMult + Math.random() * 0.25;
+                }
+              }
+            }
+          } else {
+            bot.reactionTimer = cfg.reactionTime * 0.6;
+          }
+        } else {
+          bot.vel.x = 0;
+          bot.vel.z = 0;
         }
 
-        bot.vel.x = moveVec.x;
-        bot.vel.z = moveVec.z;
         bot.vel.y -= 26 * dt;
 
         botPos.x += bot.vel.x * dt;
@@ -1274,36 +1499,11 @@
           bot.rightLeg.rotation.x = 0;
         }
 
-        // Line of sight & Shooting
-        const botCenter = botPos.clone().add(new THREE.Vector3(0, 1.45, 0));
-        const hasLOS = !segmentHitsWall(botCenter, playerPos);
-
-        if (hasLOS) {
-          bot.reactionTimer -= dt;
-          if (bot.reactionTimer <= 0) {
-            bot.fireTimer -= dt;
-            if (bot.fireTimer <= 0) {
-              const travelTime = horizDist / cfg.projectileSpeed;
-              const predictedTarget = playerPos.clone().addScaledVector(state.player.vel, travelTime * cfg.leadFactor);
-              spawnBotProjectile(botCenter, predictedTarget, cfg.aimError, cfg.projectileSpeed);
-
-              bot.burstRemaining--;
-              if (bot.burstRemaining > 0) {
-                bot.fireTimer = 0.18 * cfg.fireIntervalMult;
-              } else {
-                bot.burstRemaining = 3;
-                bot.fireTimer = 0.75 * cfg.fireIntervalMult + Math.random() * 0.25;
-              }
-            }
-          }
-        } else {
-          bot.reactionTimer = cfg.reactionTime * 0.6;
-        }
-
         // Update floating HP bar screen coordinates
         const headWorld = botPos.clone().add(new THREE.Vector3(0, 2.55, 0));
         const proj = headWorld.project(camera);
-        if (proj.z < 1 && hasLOS) {
+        const showLabel = proj.z < 1 && (bot.team === 'ally' || hasLOS || !state.player.alive);
+        if (showLabel) {
           bot.hpEl.style.display = 'flex';
           bot.hpEl.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
           bot.hpEl.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
@@ -1311,10 +1511,14 @@
           bot.hpEl.style.display = 'none';
         }
       });
+
+      if (!state.player.alive) {
+        updateSpectatorBanner();
+      }
     }
 
     function updateProjectilesAndEffects(dt) {
-      // Bot projectiles
+      // Team projectiles (Enemy projectiles hit Player & Ally bots; Ally projectiles hit Enemy bots)
       for (let i = state.projectiles.length - 1; i >= 0; i--) {
         const pr = state.projectiles[i];
         const prevPos = pr.mesh.position.clone();
@@ -1322,13 +1526,43 @@
         pr.life -= dt;
 
         const hitWall = segmentHitsWall(prevPos, pr.mesh.position);
-        const distToPlayer = pr.mesh.position.distanceTo(state.player.pos);
+        let hitSomething = false;
 
-        if (distToPlayer < 0.85) {
-          damagePlayer(pr.damage);
-          scene.remove(pr.mesh);
-          state.projectiles.splice(i, 1);
-        } else if (hitWall || pr.life <= 0) {
+        if (pr.team === 'enemy') {
+          // Check hit on Player
+          if (state.player.alive && pr.mesh.position.distanceTo(state.player.pos) < 0.85) {
+            damagePlayer(pr.damage);
+            hitSomething = true;
+          } else {
+            // Check hit on Ally bots
+            for (let j = 0; j < state.bots.length; j++) {
+              const b = state.bots[j];
+              if (b.alive && b.team === 'ally') {
+                const bCenter = b.mesh.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+                if (pr.mesh.position.distanceTo(bCenter) < 0.9) {
+                  damageBot(b, pr.damage, pr.mesh.position, false, prevPos);
+                  hitSomething = true;
+                  break;
+                }
+              }
+            }
+          }
+        } else {
+          // Ally projectile checks hit on Enemy bots
+          for (let j = 0; j < state.bots.length; j++) {
+            const b = state.bots[j];
+            if (b.alive && b.team === 'enemy') {
+              const bCenter = b.mesh.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+              if (pr.mesh.position.distanceTo(bCenter) < 0.9) {
+                damageBot(b, pr.damage, pr.mesh.position, false, prevPos);
+                hitSomething = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (hitSomething || hitWall || pr.life <= 0) {
           scene.remove(pr.mesh);
           state.projectiles.splice(i, 1);
         }
@@ -1347,10 +1581,59 @@
     }
 
     // --------------------------------------------------------------------------
-    // 11. PLAYER PHYSICS, MOVEMENT & VIEWMODEL UPDATE
+    // 11. PLAYER PHYSICS, MOVEMENT, VIEWMODEL & THIRD-PERSON SPECTATOR CAMERA
     // --------------------------------------------------------------------------
+    function updateSpectator(dt) {
+      const aliveAllies = state.bots.filter(b => b.team === 'ally' && b.alive);
+      if (aliveAllies.length === 0) return;
+
+      let target = aliveAllies.find(b => b.uid === state.spectateBotId);
+      if (!target) {
+        target = aliveAllies[0];
+        state.spectateBotId = target.uid;
+        updateSpectatorBanner();
+      }
+
+      // Focus point slightly above spectated ally bot's shoulders
+      const focusPoint = target.mesh.position.clone().add(new THREE.Vector3(0, 1.9, 0));
+
+      // Orbit third-person offset around the spectated ally bot
+      const dist = 5.4;
+      const horizDist = Math.cos(state.spectatePitch) * dist;
+      const offsetX = Math.sin(state.spectateYaw) * horizDist;
+      const offsetZ = Math.cos(state.spectateYaw) * horizDist;
+      const offsetY = -Math.sin(state.spectatePitch) * dist;
+
+      const desiredCamPos = new THREE.Vector3(
+        focusPoint.x + offsetX,
+        Math.max(0.8, focusPoint.y + offsetY),
+        focusPoint.z + offsetZ
+      );
+
+      // Keep camera inside arena walls & prevent wall clipping
+      desiredCamPos.x = Math.max(-36, Math.min(36, desiredCamPos.x));
+      desiredCamPos.z = Math.max(-36, Math.min(36, desiredCamPos.z));
+
+      if (segmentHitsWall(focusPoint, desiredCamPos)) {
+        // Pull camera closer along the ray until clear of walls
+        for (let t = 0.8; t >= 0.25; t -= 0.15) {
+          const candidate = focusPoint.clone().lerp(desiredCamPos, t);
+          if (!segmentHitsWall(focusPoint, candidate)) {
+            desiredCamPos.copy(candidate);
+            break;
+          }
+        }
+      }
+
+      camera.fov = THREE.MathUtils.lerp(camera.fov, 82, Math.min(1, 10 * dt));
+      camera.updateProjectionMatrix();
+      camera.position.lerp(desiredCamPos, Math.min(1, 14 * dt));
+      camera.lookAt(focusPoint);
+    }
+
     function triggerJump() {
       const p = state.player;
+      if (!p.alive) return;
       if (p.jumpsLeft > 0) {
         p.vel.y = p.grounded ? 10.6 : 9.8;
         p.grounded = false;
@@ -1366,6 +1649,7 @@
 
     function triggerSlide() {
       const p = state.player;
+      if (!p.alive) return;
       if (p.sliding || p.slideCooldown > 0) return;
 
       const forward = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
@@ -1389,6 +1673,7 @@
 
     function updatePlayer(dt) {
       const p = state.player;
+      if (!p.alive) return;
 
       // Timers
       if (p.fireCooldown > 0) p.fireCooldown -= dt;
@@ -1516,6 +1801,7 @@
     // --------------------------------------------------------------------------
     // 12. MATCH & ROUND LIFECYCLE
     // --------------------------------------------------------------------------
+    let bannerTimeout = null;
     function showRoundBanner(title, subtitle, colorClass = 'text-white') {
       const banner = document.getElementById('round-banner');
       const titleEl = document.getElementById('round-banner-title');
@@ -1528,6 +1814,20 @@
       banner.classList.remove('hidden', 'round-banner-anim');
       void banner.offsetWidth;
       banner.classList.add('round-banner-anim');
+
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2150);
+    }
+
+    function updateAliveCounts() {
+      const allyBotsAlive = state.bots.filter(b => b.team === 'ally' && b.alive).length;
+      const totalAlliesAlive = (state.player.alive ? 1 : 0) + allyBotsAlive;
+      const enemiesAlive = state.bots.filter(b => b.team === 'enemy' && b.alive).length;
+
+      document.getElementById('ally-alive-label').textContent = `${totalAlliesAlive} ALIVE`;
+      document.getElementById('enemy-alive-label').textContent = `${enemiesAlive} ALIVE`;
     }
 
     function updateHud() {
@@ -1537,6 +1837,7 @@
       document.getElementById('player-score').textContent = state.playerScore;
       document.getElementById('bot-score').textContent = state.botScore;
       document.getElementById('round-label').textContent = `ROUND ${state.round}`;
+      updateAliveCounts();
 
       document.getElementById('hp-text').textContent = p.hp;
       document.getElementById('hp-bar').style.width = `${(p.hp / p.maxHp) * 100}%`;
@@ -1559,6 +1860,7 @@
 
     function startRound() {
       state.screen = 'playing';
+      state.spectateBotId = null;
 
       // Clear active projectiles & tracers
       state.projectiles.forEach(pr => scene.remove(pr.mesh));
@@ -1566,8 +1868,15 @@
       state.tracers.forEach(tr => scene.remove(tr.line));
       state.tracers = [];
 
+      // Restore First-Person UI & Hide Spectator Banner
+      document.getElementById('spectator-banner').classList.add('hidden');
+      document.getElementById('bottom-player-hud').classList.remove('hidden');
+      document.getElementById('crosshair-container').classList.remove('hidden');
+      weaponRig.visible = true;
+
       // Reset Player
       const p = state.player;
+      p.alive = true;
       p.pos.set(0, 1.75, 26);
       p.vel.set(0, 0, 0);
       p.yaw = 0;
@@ -1580,21 +1889,30 @@
       p.ammo = WEAPONS.map(w => w.magSize);
       setAds(false);
 
-      // Spawn Bots
+      // Spawn Ally Bots (botCount - 1) and Enemy Bots (botCount)
       clearBots();
+      const allyBotCount = Math.max(0, state.botCount - 1);
+      for (let i = 0; i < allyBotCount; i++) {
+        state.bots.push(createBot(i, allyBotCount, 'ally'));
+      }
       for (let i = 0; i < state.botCount; i++) {
-        state.bots.push(createBot(i, state.botCount));
+        state.bots.push(createBot(i, state.botCount, 'enemy'));
       }
 
       updateHud();
-      showRoundBanner(`ROUND ${state.round}`, 'ELIMINATE ALL BOTS', 'text-white');
+      const modeTitle = state.botCount === 1 ? 'ELIMINATE THE ENEMY' : `${state.botCount}v${state.botCount} TEAM ELIMINATION`;
+      showRoundBanner(`ROUND ${state.round}`, modeTitle, 'text-white');
     }
 
     function checkRoundEnd() {
       if (state.screen !== 'playing') return;
-      const anyBotAlive = state.bots.some(b => b.alive);
-      if (!anyBotAlive) {
+      const anyEnemyAlive = state.bots.some(b => b.team === 'enemy' && b.alive);
+      const anyAllyAlive = state.player.alive || state.bots.some(b => b.team === 'ally' && b.alive);
+
+      if (!anyEnemyAlive) {
         endRound(true);
+      } else if (!anyAllyAlive) {
+        endRound(false);
       }
     }
 
@@ -1603,15 +1921,16 @@
       state.screen = 'roundEnd';
       state.mouseDown = false;
       setAds(false);
+      document.getElementById('spectator-banner').classList.add('hidden');
 
       if (playerWon) {
         state.playerScore++;
         sound.playRoundWin(true);
-        showRoundBanner('ROUND WON!', 'NICE AIM & MOVEMENT', 'text-emerald-400');
+        showRoundBanner('ROUND WON!', 'ENEMY TEAM ELIMINATED', 'text-emerald-400');
       } else {
         state.botScore++;
         sound.playRoundWin(false);
-        showRoundBanner('ROUND LOST', 'BOTS TOOK THIS ROUND', 'text-rose-400');
+        showRoundBanner('ROUND LOST', 'ALLY TEAM ELIMINATED', 'text-rose-400');
       }
       updateHud();
 
@@ -1748,6 +2067,13 @@
       openPauseMenu();
     });
 
+    // Cycle Spectator Target Button
+    document.getElementById('next-spectate-btn').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      cycleSpectateTarget();
+    });
+
     // Bot Count Selector
     document.querySelectorAll('.mode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1791,6 +2117,16 @@
       state.keys[e.code] = true;
 
       if (state.screen === 'playing') {
+        if (!state.player.alive) {
+          if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyQ') {
+            e.preventDefault();
+            cycleSpectateTarget();
+          } else if (e.code === 'KeyP') {
+            openPauseMenu();
+          }
+          return;
+        }
+
         if (e.code === 'Space') {
           e.preventDefault();
           triggerJump();
@@ -1818,7 +2154,7 @@
 
     // Mouse Wheel Weapon Switch
     window.addEventListener('wheel', (e) => {
-      if (state.screen !== 'playing') return;
+      if (state.screen !== 'playing' || !state.player.alive) return;
       const next = (state.player.weaponIndex + (e.deltaY > 0 ? 1 : -1) + WEAPONS.length) % WEAPONS.length;
       switchWeapon(next);
     }, { passive: true });
@@ -1834,6 +2170,12 @@
 
       state.lastPointerX = e.clientX;
       state.lastPointerY = e.clientY;
+
+      // If spectating in 3rd-person, clicking switches to the next alive ally bot
+      if (!state.player.alive) {
+        if (e.button === 0) cycleSpectateTarget();
+        return;
+      }
 
       if (e.button === 0) {
         state.mouseDown = true;
@@ -1854,23 +2196,30 @@
       if (state.screen !== 'playing') return;
 
       const mult = 0.0022 * state.sensitivity * (state.player.ads ? 0.55 : 1.0);
+      let deltaYaw = 0;
+      let deltaPitch = 0;
 
       if (document.pointerLockElement === canvas) {
-        state.player.yaw -= e.movementX * mult;
-        state.player.pitch -= e.movementY * mult;
+        deltaYaw = e.movementX * mult;
+        deltaPitch = e.movementY * mult;
       } else {
         // Fallback camera rotation when Pointer Lock is unavailable (e.g., iframe preview)
         if (state.lastPointerX !== null && state.lastPointerY !== null) {
-          const dx = e.clientX - state.lastPointerX;
-          const dy = e.clientY - state.lastPointerY;
-          state.player.yaw -= dx * mult * 1.4;
-          state.player.pitch -= dy * mult * 1.4;
+          deltaYaw = (e.clientX - state.lastPointerX) * mult * 1.4;
+          deltaPitch = (e.clientY - state.lastPointerY) * mult * 1.4;
         }
         state.lastPointerX = e.clientX;
         state.lastPointerY = e.clientY;
       }
 
-      state.player.pitch = Math.max(-1.45, Math.min(1.45, state.player.pitch));
+      if (state.player.alive) {
+        state.player.yaw -= deltaYaw;
+        state.player.pitch = Math.max(-1.45, Math.min(1.45, state.player.pitch - deltaPitch));
+      } else {
+        // Rotate 3rd-person spectator camera around the spectated ally bot
+        state.spectateYaw -= deltaYaw;
+        state.spectatePitch = Math.max(-1.1, Math.min(0.35, state.spectatePitch - deltaPitch));
+      }
     });
 
     // Touch Controls for Mobile / Tablet
@@ -1961,7 +2310,11 @@
         camera.position.set(Math.sin(angle) * 28, 12, Math.cos(angle) * 28);
         camera.lookAt(0, 2, 0);
       } else if (state.screen === 'playing' || state.screen === 'roundEnd') {
-        updatePlayer(dt);
+        if (state.player.alive) {
+          updatePlayer(dt);
+        } else {
+          updateSpectator(dt);
+        }
         if (state.screen === 'playing') {
           updateBots(dt);
         }
