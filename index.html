@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>RIVALS 3D - Arena FPS</title>
+  <title>RIVALS 3D - Bot Arena FPS</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Three.js (3D Engine) -->
@@ -338,7 +338,7 @@
           <!-- PvP Team Size Selector (1v1, 2v2, 3v3) -->
           <div class="bg-slate-950/75 border border-white/10 rounded-2xl p-3.5">
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-              대전 인원 선택 (부족한 인원은 3분 후 봇 자동 충원 · 팀 랜덤 배정)
+              대전 인원 선택 (3분 대기 후 빈자리 봇 자동 충원 · 방장 팀 편성)
             </label>
             <div class="grid grid-cols-3 gap-2 mb-3" id="pvp-size-group">
               <button type="button" data-pvp-size="1" class="pvp-size-btn bg-amber-500/25 border-2 border-amber-400 text-white py-2 rounded-xl font-display font-bold text-sm transition cursor-pointer">1 vs 1 (2명)</button>
@@ -395,21 +395,21 @@
           <!-- Joined Participants Roster -->
           <div>
             <div class="flex justify-between text-[11px] font-bold text-slate-400 mb-1.5">
-              <span>참가자 목록 (시작 시 팀 랜덤 배정)</span>
+              <span id="pvp-roster-guide-label">팀 편성 명단 (방장이 블루/레드 팀을 배정합니다)</span>
               <span id="pvp-slot-count-label" class="text-sky-300">1 / 2명</span>
             </div>
-            <div id="pvp-lobby-roster" class="grid grid-cols-2 gap-1.5 text-xs">
+            <div id="pvp-lobby-roster" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <!-- Populated dynamically -->
             </div>
           </div>
 
           <div id="pvp-waiting-sub" class="text-[11px] text-slate-300 text-center">
-            ⏳ 다른 플레이어를 기다리는 중... (3분 내 미입장 시 남은 자리는 AI 봇이 채웁니다)
+            ⏳ 3분 대기 중... (방장이 [대기 건너뛰기]를 누르거나 3분 종료 시 남은 자리에 AI 봇을 넣고 시작합니다)
           </div>
 
           <div class="flex items-center justify-center gap-2 pt-1">
             <button type="button" id="force-start-pvp-btn" class="hidden bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition cursor-pointer">
-              ⚡ 지금 바로 시작 (빈자리 봇 채우기)
+              ⏭️ 대기 건너뛰기 (봇 넣고 바로 시작)
             </button>
             <button type="button" id="leave-room-btn" class="text-xs bg-slate-800 hover:bg-rose-500/25 text-slate-300 hover:text-rose-300 border border-white/10 px-4 py-2 rounded-xl transition cursor-pointer">
               방 나가기
@@ -3205,6 +3205,23 @@
       }
     }
 
+    function renderPvpTeamAssignmentBanner() {
+      const bar = document.getElementById('pvp-team-assignment-bar');
+      const bList = document.getElementById('pvp-blue-team-list');
+      const rList = document.getElementById('pvp-red-team-list');
+      if (!bar || !bList || !rList) return;
+
+      if (state.gameMode === 'pvp') {
+        bar.classList.remove('hidden');
+        const blues = state.pvpParticipants.filter(p => p.team === 'blue').map(p => p.nickname).join(', ');
+        const reds = state.pvpParticipants.filter(p => p.team === 'red').map(p => p.nickname).join(', ');
+        bList.textContent = blues || '-';
+        rList.textContent = reds || '-';
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
     function renderPvpLobbyRoster() {
       const maxSlots = state.pvpTeamSize * 2;
       const rosterEl = document.getElementById('pvp-lobby-roster');
@@ -3212,10 +3229,25 @@
       const badgeEl = document.getElementById('pvp-lobby-mode-badge');
       const timerEl = document.getElementById('pvp-wait-timer');
       const forceBtn = document.getElementById('force-start-pvp-btn');
+      const guideEl = document.getElementById('pvp-roster-guide-label');
+      const subEl = document.getElementById('pvp-waiting-sub');
 
       if (badgeEl) badgeEl.textContent = `${state.pvpTeamSize} VS ${state.pvpTeamSize} 대기실 · PIN 코드`;
       if (countEl) countEl.textContent = `${state.pvpParticipants.length} / ${maxSlots}명`;
       if (timerEl) timerEl.textContent = formatSecondsMMSS(state.pvpWaitSecondsLeft);
+      if (guideEl) {
+        guideEl.textContent = state.pvpRole === 'host'
+          ? '팀 편성 (버튼을 눌러 플레이어를 블루/레드 팀으로 이동)'
+          : '팀 편성 현황 (방장이 블루/레드 팀을 편성 중입니다)';
+      }
+
+      if (subEl) {
+        if (state.pvpParticipants.length >= maxSlots) {
+          subEl.textContent = '✅ 인원 모집 완료! 방장이 팀 편성 후 [대기 건너뛰기]를 누르거나 3분 종료 시 시작됩니다.';
+        } else {
+          subEl.textContent = '⏳ 3분 대기 중... (방장이 [대기 건너뛰기]를 누르거나 3분 종료 시 남은 자리에 AI 봇을 넣고 시작합니다)';
+        }
+      }
 
       if (forceBtn) {
         if (state.pvpRole === 'host') forceBtn.classList.remove('hidden');
@@ -3223,130 +3255,154 @@
       }
 
       if (!rosterEl) return;
-      const cards = [];
-      for (let i = 0; i < maxSlots; i++) {
-        const p = state.pvpParticipants[i];
-        if (p) {
-          const isMe = p.id === currentUserId;
-          cards.push(`
-            <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${isMe ? 'bg-sky-500/20 border-sky-400/50 text-white' : 'bg-slate-900 border-white/15 text-slate-200'}">
-              <span class="font-bold truncate">${p.nickname}</span>
-              <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${i === 0 ? 'bg-amber-400 text-slate-950' : 'bg-sky-400/25 text-sky-300'}">
-                ${i === 0 ? 'HOST' : (isMe ? 'ME' : 'PLAYER')}
-              </span>
-            </div>
-          `);
-        } else {
-          cards.push(`
-            <div class="flex items-center justify-between px-3 py-2 rounded-xl border border-dashed border-white/15 bg-slate-900/40 text-slate-500">
-              <span>빈 슬롯 #${i + 1}</span>
-              <span class="text-[10px]">대기 중...</span>
-            </div>
-          `);
+
+      const blueMembers = state.pvpParticipants.filter(p => p.team === 'blue');
+      const redMembers = state.pvpParticipants.filter(p => p.team === 'red');
+
+      const renderTeamColumn = (teamKey, titleText, titleColorClass, borderClass, bgClass, members) => {
+        const rows = [];
+        for (let i = 0; i < state.pvpTeamSize; i++) {
+          const p = members[i];
+          if (p) {
+            const isMe = p.id === currentUserId;
+            const isHostPlayer = p.id === state.pvpParticipants[0]?.id;
+            const moveBtnHtml = state.pvpRole === 'host'
+              ? `<button type="button" data-move-player-id="${p.id}" class="pvp-move-team-btn text-[10px] font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer ${teamKey === 'blue' ? 'bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 border-rose-400/40' : 'bg-sky-500/20 hover:bg-sky-500/40 text-sky-200 border-sky-400/40'}">
+                  ${teamKey === 'blue' ? '레드팀 →' : '← 블루팀'}
+                </button>`
+              : '';
+
+            rows.push(`
+              <div class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl border ${isMe ? 'bg-white/10 border-white/30 text-white' : 'bg-slate-900/90 border-white/10 text-slate-200'}">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[9px] font-black px-1.5 py-0.5 rounded ${isHostPlayer ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200'}">
+                    ${isHostPlayer ? 'HOST' : (isMe ? 'ME' : 'P')}
+                  </span>
+                  <span class="font-bold truncate">${p.nickname}</span>
+                </div>
+                ${moveBtnHtml}
+              </div>
+            `);
+          } else {
+            rows.push(`
+              <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border border-dashed border-white/15 bg-slate-950/40 text-slate-500">
+                <span>빈 슬롯 #${i + 1}</span>
+                <span class="text-[10px]">대기 / 봇 예정</span>
+              </div>
+            `);
+          }
         }
-      }
-      rosterEl.innerHTML = cards.join('');
-    }
 
-    function renderPvpTeamAssignmentBanner() {
-      const bar = document.getElementById('pvp-team-assignment-bar');
-      const blueList = document.getElementById('pvp-blue-team-list');
-      const redList = document.getElementById('pvp-red-team-list');
-      if (!bar || !blueList || !redList) return;
-
-      bar.classList.remove('hidden');
-      const formatMember = (p) => {
-        const meTag = p.id === currentUserId ? ' (나)' : '';
-        const botTag = p.isBot ? ' [BOT]' : '';
-        return `${p.nickname}${meTag}${botTag}`;
+        return `
+          <div class="rounded-2xl border ${borderClass} ${bgClass} p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="font-display font-bold text-sm ${titleColorClass}">${titleText}</span>
+              <span class="text-[10px] font-bold text-slate-400">${members.length} / ${state.pvpTeamSize}</span>
+            </div>
+            <div class="space-y-1.5">
+              ${rows.join('')}
+            </div>
+          </div>
+        `;
       };
 
-      const blues = state.pvpParticipants.filter(p => p.team === 'blue').map(formatMember);
-      const reds = state.pvpParticipants.filter(p => p.team === 'red').map(formatMember);
-      blueList.textContent = blues.join(' · ') || '-';
-      redList.textContent = reds.join(' · ') || '-';
-    }
+      rosterEl.innerHTML =
+        renderTeamColumn('blue', '🔵 BLUE TEAM', 'text-sky-300', 'border-sky-400/40', 'bg-sky-500/10', blueMembers) +
+        renderTeamColumn('red', '🔴 RED TEAM', 'text-rose-300', 'border-rose-400/40', 'bg-rose-500/10', redMembers);
 
-    function updatePvpReadyLabelsUI() {
-      const hLabel = document.getElementById('pvp-host-ready-label');
-      const gLabel = document.getElementById('pvp-guest-ready-label');
-      const humans = state.pvpParticipants.filter(p => !p.isBot);
-      const readyCount = humans.filter(p => p.ready).length;
-
-      if (hLabel) {
-        hLabel.textContent = `준비 완료: ${readyCount} / ${humans.length}명`;
-        hLabel.className = readyCount === humans.length ? 'text-emerald-400' : 'text-amber-300';
-      }
-      if (gLabel) {
-        const myPart = state.pvpParticipants.find(p => p.id === currentUserId);
-        gLabel.textContent = myPart && myPart.ready ? '내 상태: 준비 완료 ✔' : '내 상태: 무기 선택 중';
-        gLabel.className = myPart && myPart.ready ? 'text-emerald-400' : 'text-slate-400';
+      if (state.pvpRole === 'host') {
+        rosterEl.querySelectorAll('.pvp-move-team-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            sound.playUiClick();
+            hostMoveParticipantTeam(btn.dataset.movePlayerId);
+          });
+        });
       }
     }
 
-    function hostFillBotsAndAssignRandomTeams() {
+    function hostMoveParticipantTeam(playerId) {
+      if (state.pvpRole !== 'host' || state.phase !== 'menu') return;
+      const targetPlayer = state.pvpParticipants.find(p => p.id === playerId);
+      if (!targetPlayer) return;
+
+      const currentTeam = targetPlayer.team;
+      const destTeam = currentTeam === 'blue' ? 'red' : 'blue';
+      const destMembers = state.pvpParticipants.filter(p => p.team === destTeam);
+
+      if (destMembers.length >= state.pvpTeamSize) {
+        // Swap with a player on the destination team (prefer non-host if possible)
+        const swapCandidate = [...destMembers].reverse().find(p => p.id !== currentUserId) || destMembers[destMembers.length - 1];
+        if (swapCandidate) {
+          swapCandidate.team = currentTeam;
+        }
+      }
+
+      targetPlayer.team = destTeam;
+
+      // Re-index slotIndex
+      let bIdx = 0; let rIdx = 0;
+      state.pvpParticipants.forEach(p => {
+        if (p.team === 'blue') p.slotIndex = bIdx++;
+        else p.slotIndex = rIdx++;
+      });
+
+      renderPvpLobbyRoster();
+      sendP2pPacket({
+        type: 'lobby_sync',
+        teamSize: state.pvpTeamSize,
+        waitSecondsLeft: state.pvpWaitSecondsLeft,
+        participants: state.pvpParticipants
+      });
+    }
+
+    function hostFinalizeTeamsAndStartVote() {
       if (state.pvpRole !== 'host' || state.phase !== 'menu') return;
       if (state.pvpWaitInterval) {
         clearInterval(state.pvpWaitInterval);
         state.pvpWaitInterval = null;
       }
 
-      const maxSlots = state.pvpTeamSize * 2;
+      let blueCount = state.pvpParticipants.filter(p => p.team === 'blue').length;
+      let redCount = state.pvpParticipants.filter(p => p.team === 'red').length;
       let botCounter = 1;
-      while (state.pvpParticipants.length < maxSlots) {
+
+      // Fill remaining Blue slots with bots
+      while (blueCount < state.pvpTeamSize) {
         state.pvpParticipants.push({
-          id: `pvp_bot_${botCounter}`,
-          nickname: `BOT #${botCounter}`,
-          isBot: true,
-          team: 'blue',
-          slotIndex: 0,
-          voteMapId: MAPS_CATALOG[Math.floor(Math.random() * MAPS_CATALOG.length)].id,
-          ready: true
+          id: `pvp_bot_${botCounter}`, nickname: `BOT #${botCounter}`, isBot: true,
+          team: 'blue', slotIndex: blueCount, voteMapId: MAPS_CATALOG[Math.floor(Math.random() * MAPS_CATALOG.length)].id, ready: true
         });
-        botCounter++;
+        blueCount++; botCounter++;
       }
 
-      // Fisher-Yates random shuffle for fair random team assignment
-      const shuffled = [...state.pvpParticipants];
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      // Fill remaining Red slots with bots
+      while (redCount < state.pvpTeamSize) {
+        state.pvpParticipants.push({
+          id: `pvp_bot_${botCounter}`, nickname: `BOT #${botCounter}`, isBot: true,
+          team: 'red', slotIndex: redCount, voteMapId: MAPS_CATALOG[Math.floor(Math.random() * MAPS_CATALOG.length)].id, ready: true
+        });
+        redCount++; botCounter++;
       }
 
-      let blueSlot = 0;
-      let redSlot = 0;
-      shuffled.forEach((p, idx) => {
-        if (idx < state.pvpTeamSize) {
-          p.team = 'blue';
-          p.slotIndex = blueSlot++;
-        } else {
-          p.team = 'red';
-          p.slotIndex = redSlot++;
-        }
+      // Final Re-index
+      let bIdx = 0; let rIdx = 0;
+      state.pvpParticipants.forEach(p => {
+        if (p.team === 'blue') p.slotIndex = bIdx++;
+        else p.slotIndex = rIdx++;
       });
 
-      state.pvpParticipants = shuffled;
-
-      if (state.pvpTransportMode === 'firestore' && db && fb && state.roomCode) {
-        const roomRef = fb.doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', state.roomCode);
-        fb.updateDoc(roomRef, {
-          status: 'map_vote',
-          participants: state.pvpParticipants
-        }).catch(() => {});
-      } else {
-        sendP2pPacket({
-          type: 'teams_assigned_start_vote',
-          teamSize: state.pvpTeamSize,
-          participants: state.pvpParticipants
-        });
-      }
+      sendP2pPacket({
+        type: 'teams_assigned_start_vote',
+        teamSize: state.pvpTeamSize,
+        participants: state.pvpParticipants
+      });
 
       openMapVotingPhase();
     }
 
     function startHostWaitCountdown() {
       if (state.pvpWaitInterval) clearInterval(state.pvpWaitInterval);
-      state.pvpWaitSecondsLeft = 180; // 3 minutes = 180 seconds
+      state.pvpWaitSecondsLeft = 180;
       renderPvpLobbyRoster();
 
       state.pvpWaitInterval = setInterval(() => {
@@ -3359,188 +3415,82 @@
         state.pvpWaitSecondsLeft--;
         renderPvpLobbyRoster();
 
-        if (state.pvpTransportMode === 'firestore' && db && fb && state.roomCode) {
-          const roomRef = fb.doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', state.roomCode);
-          fb.updateDoc(roomRef, { waitSecondsLeft: state.pvpWaitSecondsLeft }).catch(() => {});
-        } else {
-          sendP2pPacket({
-            type: 'lobby_sync',
-            teamSize: state.pvpTeamSize,
-            waitSecondsLeft: state.pvpWaitSecondsLeft,
-            participants: state.pvpParticipants
-          });
-        }
+        sendP2pPacket({
+          type: 'lobby_sync',
+          teamSize: state.pvpTeamSize,
+          waitSecondsLeft: state.pvpWaitSecondsLeft,
+          participants: state.pvpParticipants
+        });
 
         if (state.pvpWaitSecondsLeft <= 0) {
-          hostFillBotsAndAssignRandomTeams();
+          hostFinalizeTeamsAndStartVote();
         }
       }, 1000);
     }
 
-    function hostTriggerPvpRoundEnd(winnerActualTeam) {
-      if (state.pvpRoundEnding) return;
-      state.pvpRoundEnding = true;
-
-      if (winnerActualTeam === 'blue') state.pvpBlueScore++;
-      else state.pvpRedScore++;
-
-      const payload = {
-        type: 'pvp_round_end',
-        round: state.round,
-        winnerTeam: winnerActualTeam,
-        blueScore: state.pvpBlueScore,
-        redScore: state.pvpRedScore
-      };
-
-      if (state.pvpTransportMode === 'firestore' && db && fb && state.roomCode) {
-        const roomRef = fb.doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', state.roomCode);
-        fb.updateDoc(roomRef, { roundResult: payload }).catch(() => {});
-      } else {
-        sendP2pPacket(payload);
-      }
-
-      applyPvpRoundEndLocally(winnerActualTeam, state.pvpBlueScore, state.pvpRedScore);
-    }
-
-    function applyPvpRoundEndLocally(winnerActualTeam, blueScore, redScore) {
-      if (state.phase !== 'playing') return;
-      state.phase = 'round_end';
-      state.pvpBlueScore = blueScore;
-      state.pvpRedScore = redScore;
-      document.getElementById('spectator-banner').classList.add('hidden');
-
-      const myPart = state.pvpParticipants.find(p => p.id === currentUserId);
-      const myTeam = myPart ? myPart.team : 'blue';
-      const didMyTeamWin = (winnerActualTeam === myTeam);
-
-      state.playerScore = myTeam === 'blue' ? blueScore : redScore;
-      state.botScore = myTeam === 'blue' ? redScore : blueScore;
-
-      if (didMyTeamWin) {
-        showRoundBanner('ROUND WON!', `${myTeam.toUpperCase()} TEAM VICTORY`, 'text-sky-400');
-      } else {
-        showRoundBanner('ROUND LOST', `${winnerActualTeam.toUpperCase()} TEAM VICTORY`, 'text-rose-400');
-      }
-      updateHud();
-
-      if (state.playerScore >= state.maxWins || state.botScore >= state.maxWins) {
-        setTimeout(() => {
-          finishMatch(state.playerScore >= state.maxWins);
-        }, 2200);
-      } else {
-        setTimeout(() => {
-          state.round++;
-          startRound();
-        }, 2300);
-      }
-    }
-
-    function broadcastHostBotsSnapshot() {
-      if (state.gameMode !== 'pvp' || state.pvpRole !== 'host') return;
-      const hostBots = bots.filter(b => b.isBot).map(b => ({
-        id: b.participantId,
-        x: Number(b.pos.x.toFixed(2)),
-        y: Number(b.pos.y.toFixed(2)),
-        z: Number(b.pos.z.toFixed(2)),
-        yaw: Number(b.yaw.toFixed(3)),
-        hp: Math.max(0, Math.round(b.hp)),
-        alive: b.alive
-      }));
-      if (hostBots.length > 0) {
-        sendP2pPacket({ type: 'host_bots_state', round: state.round, bots: hostBots });
-      }
-    }
-
     function handleIncomingP2pPacket(msg, sourceConn = null) {
       if (!msg || msg.senderId === currentUserId) return;
-      if (msg.msgId) {
-        if (state.pvpSeenPackets.has(msg.msgId)) return;
-        state.pvpSeenPackets.add(msg.msgId);
-        if (state.pvpSeenPackets.size > 400) {
-          const first = state.pvpSeenPackets.values().next().value;
-          state.pvpSeenPackets.delete(first);
-        }
+      if (state.pvpSeenPackets.has(msg.msgId)) return;
+      state.pvpSeenPackets.add(msg.msgId);
+      if (state.pvpSeenPackets.size > 200) {
+        const it = state.pvpSeenPackets.keys();
+        state.pvpSeenPackets.delete(it.next().value);
       }
 
-      // Host receives Join Request from Guest
       if (msg.type === 'join_request' && state.pvpRole === 'host' && state.phase === 'menu') {
         const maxSlots = state.pvpTeamSize * 2;
-        if (sourceConn) {
-          state.pvpHostConnections[msg.playerId] = sourceConn;
-        }
+        if (sourceConn) state.pvpHostConnections[msg.playerId] = sourceConn;
+        
         const existing = state.pvpParticipants.find(p => p.id === msg.playerId);
         if (!existing) {
           if (state.pvpParticipants.length >= maxSlots) {
             sendP2pPacket({ type: 'join_rejected', targetId: msg.playerId, reason: '이미 방 인원이 가득 찼습니다.' }, sourceConn);
             return;
           }
+          const blueCount = state.pvpParticipants.filter(p => p.team === 'blue').length;
+          const redCount = state.pvpParticipants.filter(p => p.team === 'red').length;
+          const initialTeam = (redCount <= blueCount && redCount < state.pvpTeamSize) ? 'red' : 'blue';
+          const initialSlot = initialTeam === 'blue' ? blueCount : redCount;
+
           state.pvpParticipants.push({
-            id: msg.playerId,
-            nickname: msg.nickname || 'Guest',
-            isBot: false,
-            team: 'blue',
-            slotIndex: 0,
-            voteMapId: 'arena',
-            ready: false
+            id: msg.playerId, nickname: msg.nickname || 'Guest', isBot: false,
+            team: initialTeam, slotIndex: initialSlot, voteMapId: 'arena', ready: false
           });
         }
-
         renderPvpLobbyRoster();
-
-        if (state.pvpParticipants.length >= maxSlots) {
-          // Room is full! Immediately fill/assign random teams and start map vote
-          hostFillBotsAndAssignRandomTeams();
-        } else {
-          sendP2pPacket({
-            type: 'lobby_sync',
-            teamSize: state.pvpTeamSize,
-            waitSecondsLeft: state.pvpWaitSecondsLeft,
-            participants: state.pvpParticipants
-          });
-        }
+        sendP2pPacket({
+          type: 'lobby_sync',
+          teamSize: state.pvpTeamSize,
+          waitSecondsLeft: state.pvpWaitSecondsLeft,
+          participants: state.pvpParticipants
+        });
         return;
       }
 
-      if (msg.type === 'join_rejected' && msg.targetId === currentUserId) {
+      if (msg.type === 'join_rejected' && msg.targetId === currentUserId && state.phase === 'menu') {
         leavePvpRoom();
-        showPvpMessage(msg.reason || '방 입장이 거부되었습니다.', true);
+        showPvpMessage(msg.reason || '방 입장에 거절당했습니다.', true);
         return;
       }
 
-      // Guest receives Lobby Sync from Host
       if (msg.type === 'lobby_sync' && state.pvpRole === 'guest' && state.phase === 'menu') {
-        state.pvpTeamSize = msg.teamSize || state.pvpTeamSize;
-        state.pvpWaitSecondsLeft = msg.waitSecondsLeft ?? state.pvpWaitSecondsLeft;
-        state.pvpParticipants = msg.participants || state.pvpParticipants;
-        document.getElementById('pvp-entry-controls').classList.add('hidden');
-        document.getElementById('pvp-waiting-box').classList.remove('hidden');
-        document.getElementById('created-room-code').textContent = state.roomCode;
+        state.pvpTeamSize = msg.teamSize || 1;
+        state.pvpWaitSecondsLeft = msg.waitSecondsLeft || 0;
+        state.pvpParticipants = msg.participants || [];
         renderPvpLobbyRoster();
         return;
       }
 
-      // Guest receives Random Team Assignment & Start of Map Vote
       if (msg.type === 'teams_assigned_start_vote' && state.pvpRole === 'guest' && state.phase === 'menu') {
-        state.pvpTeamSize = msg.teamSize || state.pvpTeamSize;
+        state.pvpTeamSize = msg.teamSize || 1;
         state.pvpParticipants = msg.participants || [];
-        document.getElementById('pvp-message-box').classList.add('hidden');
         openMapVotingPhase();
         return;
       }
 
-      // Map Vote Sync
       if (msg.type === 'vote') {
-        const voter = state.pvpParticipants.find(p => p.id === msg.playerId);
-        if (voter) voter.voteMapId = msg.mapId;
-        if (state.pvpRole === 'host') {
-          sendP2pPacket({ type: 'vote_broadcast', participants: state.pvpParticipants });
-        }
-        if (state.phase === 'map_vote') renderMapVoteUI();
-        return;
-      }
-
-      if (msg.type === 'vote_broadcast' && state.pvpRole === 'guest') {
-        state.pvpParticipants = msg.participants || state.pvpParticipants;
+        const p = state.pvpParticipants.find(x => x.id === msg.playerId);
+        if (p) p.voteMapId = msg.mapId;
         if (state.phase === 'map_vote') renderMapVoteUI();
         return;
       }
@@ -3551,106 +3501,69 @@
         return;
       }
 
-      // Loadout Ready Sync
       if (msg.type === 'ready') {
-        const targetP = state.pvpParticipants.find(p => p.id === msg.playerId);
-        if (targetP) targetP.ready = !!msg.ready;
-
-        if (state.pvpRole === 'host') {
-          sendP2pPacket({ type: 'ready_broadcast', participants: state.pvpParticipants });
-        }
-
-        if (state.phase === 'loadout') {
-          updatePvpReadyLabelsUI();
-          const allReady = state.pvpParticipants.every(p => p.isBot || p.ready);
-          if (allReady) {
-            if (state.pvpRole === 'host') {
-              sendP2pPacket({ type: 'start_match_now' });
-            }
-            startMatchAfterLoadout();
-          }
-        }
+        const p = state.pvpParticipants.find(x => x.id === msg.playerId);
+        if (p) p.ready = !!msg.ready;
+        if (state.phase === 'loadout') updatePvpReadyLabelsUI();
         return;
       }
-
-      if (msg.type === 'ready_broadcast' && state.pvpRole === 'guest') {
-        state.pvpParticipants = msg.participants || state.pvpParticipants;
-        if (state.phase === 'loadout') {
-          updatePvpReadyLabelsUI();
-        }
-        return;
-      }
-
+      
       if (msg.type === 'start_match_now' && state.pvpRole === 'guest' && state.phase === 'loadout') {
         startMatchAfterLoadout();
         return;
       }
 
-      // In-Game PvP Sync
-      if (msg.type === 'pvp_round_end' && state.pvpRole === 'guest' && msg.round === state.round) {
-        applyPvpRoundEndLocally(msg.winnerTeam, msg.blueScore, msg.redScore);
-        return;
-      }
+      if (state.phase === 'playing' || state.phase === 'round_end') {
+        if (msg.type === 'round_end_sync' && state.pvpRole === 'guest' && !state.pvpRoundEnding) {
+          state.pvpRoundEnding = true;
+          endRound(msg.winnerActualTeam === state.pvpParticipants.find(p=>p.id===currentUserId)?.team ? 'ally' : 'enemy');
+          return;
+        }
 
-      if (state.phase === 'playing') {
-        if (msg.type === 'state' && msg.round === state.round) {
-          if (state.pvpRole === 'host') {
-            // Relay guest state to other guests
-            sendP2pPacket(msg);
+        const oppBot = bots.find(b => b.participantId === msg.playerId);
+        
+        if (msg.type === 'state' && msg.round === state.round && oppBot) {
+          oppBot.vel.set(msg.x - oppBot.pos.x, 0, msg.z - oppBot.pos.z).multiplyScalar(15);
+          oppBot.pos.set(msg.x, msg.y, msg.z);
+          oppBot.yaw = msg.yaw;
+          oppBot.hp = msg.hp;
+          if (msg.alive && !oppBot.alive) {
+            oppBot.alive = true;
+            oppBot.mesh.group.visible = true;
           }
-          const oppBot = bots.find(b => b.participantId === msg.playerId);
-          if (oppBot) {
-            oppBot.vel.set(msg.x - oppBot.pos.x, 0, msg.z - oppBot.pos.z).multiplyScalar(15);
-            oppBot.pos.set(msg.x, msg.y, msg.z);
-            oppBot.yaw = msg.yaw;
-            oppBot.hp = msg.hp;
-            if (msg.alive && !oppBot.alive) {
-              oppBot.alive = true;
-              oppBot.mesh.group.visible = true;
-            }
-          }
-        } else if (msg.type === 'host_bots_state' && state.pvpRole === 'guest' && msg.round === state.round) {
-          (msg.bots || []).forEach(hb => {
-            const bObj = bots.find(b => b.participantId === hb.id);
-            if (bObj) {
-              bObj.vel.set(hb.x - bObj.pos.x, 0, hb.z - bObj.pos.z).multiplyScalar(15);
-              bObj.pos.set(hb.x, hb.y, hb.z);
-              bObj.yaw = hb.yaw;
-              bObj.hp = hb.hp;
-              if (!hb.alive && bObj.alive) {
-                bObj.alive = false;
-                bObj.mesh.group.visible = false;
-                if (bObj.hpEl) bObj.hpEl.style.display = 'none';
-                updateAliveCountHUD();
-              }
-            }
-          });
-        } else if (msg.type === 'shoot' && msg.round === state.round) {
-          if (state.pvpRole === 'host') sendP2pPacket(msg);
-          const shooterBot = bots.find(b => b.participantId === msg.playerId);
-          if (shooterBot) {
-            const startPt = new THREE.Vector3(shooterBot.pos.x, shooterBot.pos.y + 1.5, shooterBot.pos.z);
-            const dir = new THREE.Vector3(Math.sin(shooterBot.yaw), 0, Math.cos(shooterBot.yaw));
-            spawnTracer(startPt, startPt.clone().addScaledVector(dir, 32), msg.color || 0xf43f5e, 0.04);
-          }
-        } else if (msg.type === 'hit' && msg.round === state.round) {
-          if (state.pvpRole === 'host') sendP2pPacket(msg);
-          if (msg.targetId === currentUserId && msg.dmg > 0) {
-            damagePlayer(msg.dmg);
-          }
-        } else if (msg.type === 'bot_hit' && state.pvpRole === 'host' && msg.round === state.round) {
-          const targetBot = bots.find(b => b.participantId === msg.targetId);
+        } else if (msg.type === 'shoot' && msg.round === state.round && oppBot) {
+          const startPt = new THREE.Vector3(oppBot.pos.x, oppBot.pos.y + 1.5, oppBot.pos.z);
+          const dir = new THREE.Vector3(Math.sin(oppBot.yaw), 0, Math.cos(oppBot.yaw));
+          spawnTracer(startPt, startPt.clone().addScaledVector(dir, 32), msg.color || 0xf43f5e, 0.04);
+        } else if (msg.type === 'hit' && msg.round === state.round && msg.targetId === currentUserId) {
+          if (msg.dmg > 0) damagePlayer(msg.dmg);
+        } else if (msg.type === 'bot_hit' && msg.round === state.round && state.pvpRole === 'host') {
+          const targetBot = bots.find(b => b.participantId === msg.targetId && b.isBot);
           if (targetBot && targetBot.alive) {
             damageBot(targetBot, msg.dmg, msg.isHead, 'player');
             broadcastHostBotsSnapshot();
           }
-        } else if (msg.type === 'death' && msg.round === state.round) {
-          if (state.pvpRole === 'host') sendP2pPacket(msg);
-          const deadBot = bots.find(b => b.participantId === msg.playerId);
-          if (deadBot && deadBot.alive) {
-            deadBot.alive = false;
-            deadBot.mesh.group.visible = false;
-            if (deadBot.hpEl) deadBot.hpEl.style.display = 'none';
+        } else if (msg.type === 'host_bots_sync' && msg.round === state.round && state.pvpRole === 'guest') {
+          if (msg.botStates) {
+            msg.botStates.forEach(bs => {
+              const b = bots.find(x => x.participantId === bs.id);
+              if (b) {
+                b.pos.set(bs.x, bs.y, bs.z);
+                b.yaw = bs.yaw;
+                b.hp = bs.hp;
+                if (!bs.alive && b.alive) {
+                  b.alive = false;
+                  b.mesh.group.visible = false;
+                  if (b.hpEl) b.hpEl.style.display = 'none';
+                }
+              }
+            });
+          }
+        } else if (msg.type === 'death' && msg.round === state.round && oppBot) {
+          if (oppBot.alive) {
+            oppBot.alive = false;
+            oppBot.mesh.group.visible = false;
+            if (oppBot.hpEl) oppBot.hpEl.style.display = 'none';
             sound.playKill();
             updateAliveCountHUD();
             checkRoundEndCondition();
@@ -3659,38 +3572,40 @@
       }
     }
 
+    function hostTriggerPvpRoundEnd(winnerActualTeam) {
+      if (state.pvpRoundEnding || state.pvpRole !== 'host') return;
+      state.pvpRoundEnding = true;
+      sendP2pPacket({ type: 'round_end_sync', winnerActualTeam });
+      const myTeam = state.pvpParticipants.find(p=>p.id === currentUserId)?.team;
+      endRound(winnerActualTeam === myTeam ? 'ally' : 'enemy');
+    }
+
+    function broadcastHostBotsSnapshot() {
+      if (state.pvpRole !== 'host' || state.phase !== 'playing') return;
+      const botStates = bots.filter(b => b.isBot).map(b => ({
+        id: b.participantId,
+        x: Number(b.pos.x.toFixed(2)),
+        y: Number(b.pos.y.toFixed(2)),
+        z: Number(b.pos.z.toFixed(2)),
+        yaw: Number((b.yaw + Math.PI).toFixed(3)),
+        hp: Math.max(0, Math.round(b.hp)),
+        alive: b.alive
+      }));
+      sendP2pPacket({ type: 'host_bots_sync', round: state.round, botStates });
+    }
+
     function setupP2pChannelsForHost(pin) {
       if (typeof BroadcastChannel !== 'undefined') {
-        state.pvpChannel = new BroadcastChannel('rivals_pvp_pin_' + pin);
+        state.pvpChannel = new BroadcastChannel('rivals_pvp_' + pin);
         state.pvpChannel.onmessage = (ev) => handleIncomingP2pPacket(ev.data);
       }
 
       if (typeof Peer !== 'undefined') {
         try {
-          const peer = new Peer('rivals-pvp-pin-' + pin);
+          const peer = new Peer('rivals-pvp-' + pin);
           state.pvpPeer = peer;
-
-          peer.on('open', () => {
-            const subEl = document.getElementById('pvp-waiting-sub');
-            if (subEl) {
-              subEl.textContent = `🟢 PIN [${pin}] 방 활성화! 다른 플레이어 대기 중 (3분 후 남은 자리 봇 자동 충원)`;
-            }
-          });
-
           peer.on('connection', (conn) => {
             conn.on('data', (data) => handleIncomingP2pPacket(data, conn));
-            conn.on('close', () => {
-              Object.keys(state.pvpHostConnections).forEach(k => {
-                if (state.pvpHostConnections[k] === conn) delete state.pvpHostConnections[k];
-              });
-            });
-          });
-
-          peer.on('error', (err) => {
-            if (err && err.type === 'unavailable-id') {
-              leavePvpRoom();
-              showPvpMessage(`이미 사용 중인 PIN 번호 [${pin}]입니다. 다른 6자리 숫자를 입력해주세요.`, true);
-            }
           });
         } catch (e) {}
       }
@@ -3706,11 +3621,9 @@
         };
 
         if (typeof BroadcastChannel !== 'undefined') {
-          state.pvpChannel = new BroadcastChannel('rivals_pvp_pin_' + pin);
+          state.pvpChannel = new BroadcastChannel('rivals_pvp_' + pin);
           state.pvpChannel.onmessage = (ev) => {
-            if (ev.data && (ev.data.type === 'lobby_sync' || ev.data.type === 'teams_assigned_start_vote')) {
-              finish(true);
-            }
+            if (ev.data && ev.data.type === 'lobby_sync') finish(true);
             handleIncomingP2pPacket(ev.data);
           };
           sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname });
@@ -3720,35 +3633,31 @@
           try {
             const peer = new Peer();
             state.pvpPeer = peer;
-
             peer.on('open', () => {
-              const conn = peer.connect('rivals-pvp-pin-' + pin, { reliable: true });
+              const conn = peer.connect('rivals-pvp-' + pin, { reliable: true });
               state.pvpConn = conn;
               conn.on('open', () => {
-                sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname }, conn);
-                finish(true);
+                sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname });
+                setTimeout(() => finish(true), 1500);
               });
-              conn.on('data', (data) => handleIncomingP2pPacket(data, conn));
-              conn.on('error', () => {
-                finish(false, '방에 연결할 수 없습니다. 6자리 PIN 번호를 확인해주세요.');
+              conn.on('data', (data) => {
+                if (data && data.type === 'lobby_sync') finish(true);
+                handleIncomingP2pPacket(data);
               });
+              conn.on('error', () => finish(false, '방에 연결할 수 없습니다. PIN을 확인해주세요.'));
             });
-
             peer.on('error', (err) => {
               if (err && err.type === 'peer-unavailable') {
-                finish(false, `PIN [${pin}] 방을 찾을 수 없습니다. 방장이 먼저 방을 생성했는지 확인해주세요.`);
+                finish(false, '존재하지 않는 PIN입니다. 방장이 방을 먼저 만들었는지 확인해주세요.');
               } else {
-                finish(false, '방 연결에 실패했습니다. 6자리 PIN 번호를 다시 확인해주세요.');
+                finish(false, '상대방 방에 연결하지 못했습니다.');
               }
             });
           } catch (e) {
             finish(false, 'P2P 연결 초기화에 실패했습니다.');
           }
         }
-
-        setTimeout(() => {
-          finish(false, `PIN [${pin}] 방 응답 시간이 초과되었습니다. PIN 번호를 다시 확인해주세요.`);
-        }, 6000);
+        setTimeout(() => finish(false, '방 응답 시간이 초과되었습니다.'), 5500);
       });
     }
 
@@ -3756,10 +3665,10 @@
       sound.init();
       sound.playUiClick();
 
-      const pinInput = document.getElementById('host-pin-input');
-      const pin = (pinInput.value || '').trim();
+      const input = document.getElementById('host-pin-input');
+      let pin = (input.value || '').trim();
       if (!/^\d{6}$/.test(pin)) {
-        showPvpMessage('방장 PIN 번호는 반드시 숫자 6자리로 입력해주세요. (예: 123456)', true);
+        showPvpMessage('6자리 숫자로 된 PIN 번호를 정확히 설정해주세요.', true);
         return;
       }
 
@@ -3768,14 +3677,10 @@
       state.pvpRole = 'host';
       state.pvpSeenPackets.clear();
       state.pvpHostConnections = {};
+      
       state.pvpParticipants = [{
-        id: currentUserId,
-        nickname,
-        isBot: false,
-        team: 'blue',
-        slotIndex: 0,
-        voteMapId: 'arena',
-        ready: false
+        id: currentUserId, nickname: nickname, isBot: false,
+        team: 'blue', slotIndex: 0, voteMapId: 'arena', ready: false
       }];
 
       document.getElementById('pvp-entry-controls').classList.add('hidden');
@@ -3794,7 +3699,7 @@
       const input = document.getElementById('join-room-input');
       const pin = (input.value || '').trim();
       if (!/^\d{6}$/.test(pin)) {
-        showPvpMessage('방장이 설정한 숫자 6자리 PIN 번호를 정확히 입력해주세요.', true);
+        showPvpMessage('입장할 방의 6자리 숫자 PIN을 정확히 입력해주세요.', true);
         return;
       }
 
@@ -4053,7 +3958,7 @@
     document.getElementById('force-start-pvp-btn').addEventListener('click', () => {
       sound.init();
       sound.playUiClick();
-      hostFillBotsAndAssignRandomTeams();
+      hostFinalizeTeamsAndStartVote();
     });
     document.getElementById('leave-room-btn').addEventListener('click', () => {
       sound.playUiClick();
