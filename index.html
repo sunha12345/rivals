@@ -283,8 +283,18 @@
         </p>
       </div>
 
-      <!-- Match Setup Options -->
-      <div class="space-y-4 mb-5">
+      <!-- Mode Switch Tabs: Bot Match vs 1v1 PvP Room -->
+      <div id="mode-tabs-bar" class="grid grid-cols-2 gap-2 p-1 bg-slate-950/80 border border-white/10 rounded-2xl mb-5">
+        <button type="button" id="tab-bot-mode" class="py-2.5 rounded-xl font-display font-bold text-base bg-sky-500/25 border border-sky-400/60 text-white transition cursor-pointer">
+          🤖 봇 대전 (VS BOTS)
+        </button>
+        <button type="button" id="tab-pvp-mode" class="py-2.5 rounded-xl font-display font-bold text-base text-slate-400 hover:text-white transition cursor-pointer">
+          ⚔️ 사람 대 사람 (방 코드)
+        </button>
+      </div>
+
+      <!-- Bot Match Setup Options -->
+      <div id="bot-setup-section" class="space-y-4 mb-5">
         <!-- Team Size -->
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">팀 대전 인원 (Team Mode)</label>
@@ -304,15 +314,65 @@
             <button type="button" data-diff="pro" class="diff-btn bg-slate-800/80 border border-white/10 text-slate-300 py-2 rounded-xl font-bold text-sm hover:bg-slate-800 transition cursor-pointer">고수 (Rivals Pro)</button>
           </div>
         </div>
+      </div>
 
-        <!-- Mouse Sensitivity -->
-        <div>
-          <div class="flex justify-between text-xs font-bold text-slate-400 mb-1">
-            <span>마우스 감도 (SENSITIVITY)</span>
-            <span id="sens-value" class="text-sky-400">1.0x</span>
+      <!-- 1 vs 1 PvP Room Lobby Section -->
+      <div id="pvp-setup-section" class="hidden space-y-3.5 mb-5">
+        <div class="bg-slate-950/80 border border-white/10 rounded-2xl p-3 text-xs flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400 font-bold">멀티플레이 서버 상태</span>
+            <span id="pvp-auth-status" class="text-amber-300 font-bold">연결 준비 중...</span>
           </div>
-          <input id="sens-slider" type="range" min="0.3" max="2.5" step="0.1" value="1.0" class="w-full accent-sky-400 cursor-pointer" />
+          <div class="text-[11px] text-slate-400 break-all">
+            내 플레이어 ID: <span id="pvp-user-id-display" class="text-sky-300 font-mono select-all">-</span>
+          </div>
         </div>
+
+        <!-- Create / Join Controls (Shown when not inside a waiting room) -->
+        <div id="pvp-entry-controls" class="space-y-3">
+          <button type="button" id="create-room-btn" class="w-full bg-gradient-to-r from-amber-500 to-orange-400 hover:from-amber-400 hover:to-orange-300 text-slate-950 font-display font-black text-lg tracking-wider py-3 rounded-2xl shadow-lg shadow-amber-500/20 transition active:scale-95 cursor-pointer">
+            ➕ 새 방 만들기 (CREATE 1v1 ROOM)
+          </button>
+
+          <div class="bg-slate-950/75 border border-white/10 rounded-2xl p-3.5">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">상대방 방 코드 입력 (JOIN WITH CODE)</label>
+            <div class="flex gap-2">
+              <input id="join-room-input" type="text" maxlength="6" placeholder="예: RIV742" class="flex-1 bg-slate-900 border border-white/20 focus:border-sky-400 outline-none rounded-xl px-3.5 py-2.5 font-display text-xl font-bold tracking-widest uppercase text-center text-white placeholder:text-slate-600" />
+              <button type="button" id="join-room-btn" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-display font-black text-base px-5 py-2.5 rounded-xl transition active:scale-95 cursor-pointer">
+                입장
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Waiting Room Box (Shown after Host creates room) -->
+        <div id="pvp-waiting-box" class="hidden bg-slate-950/90 border-2 border-amber-400/50 rounded-2xl p-4 text-center space-y-3">
+          <div class="text-xs font-bold tracking-widest uppercase text-amber-300">방 생성 완료 · 상대방에게 코드를 알려주세요</div>
+          <div class="flex items-center justify-center gap-2.5">
+            <span id="created-room-code" class="font-display text-4xl font-black tracking-[0.2em] text-white bg-slate-900 border border-white/15 px-5 py-2 rounded-2xl select-all">------</span>
+            <button type="button" id="copy-room-code-btn" class="bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 border border-sky-400/40 px-3.5 py-3 rounded-xl text-xs font-bold transition cursor-pointer">
+              📋 코드 복사
+            </button>
+          </div>
+          <div id="pvp-waiting-sub" class="text-xs text-slate-300 animate-pulse">
+            ⏳ 상대방이 방 코드를 입력하고 입장하기를 기다리는 중...
+          </div>
+          <button type="button" id="leave-room-btn" class="text-xs bg-slate-800 hover:bg-rose-500/25 text-slate-300 hover:text-rose-300 border border-white/10 px-4 py-1.5 rounded-full transition cursor-pointer">
+            방 나가기
+          </button>
+        </div>
+
+        <!-- Inline Status / Error Banner (Replaces alert) -->
+        <div id="pvp-message-box" class="hidden text-xs font-bold px-3.5 py-2.5 rounded-xl border text-center"></div>
+      </div>
+
+      <!-- Shared Mouse Sensitivity -->
+      <div class="mb-5">
+        <div class="flex justify-between text-xs font-bold text-slate-400 mb-1">
+          <span>마우스 감도 (SENSITIVITY)</span>
+          <span id="sens-value" class="text-sky-400">1.0x</span>
+        </div>
+        <input id="sens-slider" type="range" min="0.3" max="2.5" step="0.1" value="1.0" class="w-full accent-sky-400 cursor-pointer" />
       </div>
 
       <!-- Controls Reference Card -->
@@ -326,12 +386,12 @@
       </div>
 
       <!-- Primary Action Buttons -->
-      <div class="flex flex-col sm:flex-row gap-3">
+      <div id="menu-primary-actions" class="flex flex-col sm:flex-row gap-3">
         <button type="button" id="start-btn" class="flex-1 bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-slate-950 font-display font-black text-xl tracking-wider py-3.5 rounded-2xl shadow-lg shadow-sky-500/25 transition transform active:scale-95 cursor-pointer">
           PLAY MATCH
         </button>
         <button type="button" id="reset-match-btn" class="hidden bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-lg px-5 py-3.5 rounded-2xl border border-white/15 transition cursor-pointer">
-          새 매치 (맵 재투표)
+          새 매치 / 나가기
         </button>
       </div>
     </div>
@@ -407,6 +467,13 @@
         </div>
       </div>
 
+      <!-- PvP Ready Status Pill (Hidden in Bot Mode) -->
+      <div id="pvp-loadout-ready-bar" class="hidden mb-4 bg-slate-950/85 border border-sky-400/30 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs font-bold">
+        <span id="pvp-host-ready-label" class="text-slate-400">HOST: 무기 선택 중...</span>
+        <span class="text-sky-300">양쪽 모두 준비 완료 시 즉시 시작!</span>
+        <span id="pvp-guest-ready-label" class="text-slate-400">GUEST: 무기 선택 중...</span>
+      </div>
+
       <!-- Active 1, 2, 3 Slot Bar -->
       <div class="mb-5">
         <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
@@ -429,7 +496,53 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --------------------------------------------------------------------------
+    // 0. FIREBASE INITIALIZATION & AUTHENTICATION (FOR 1v1 ROOM CODE PVP)
+    // --------------------------------------------------------------------------
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let currentUserId = crypto.randomUUID();
+
+    async function initMultiplayerBackend() {
+      const statusEl = document.getElementById('pvp-auth-status');
+      const uidEl = document.getElementById('pvp-user-id-display');
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          statusEl.textContent = '오프라인 (봇 대전 전용)';
+          statusEl.className = 'text-slate-400 font-bold';
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        currentUserId = currentUser?.uid || currentUserId;
+        uidEl.textContent = currentUserId;
+        statusEl.textContent = '온라인 연결됨 ●';
+        statusEl.className = 'text-emerald-400 font-bold';
+      } catch (err) {
+        statusEl.textContent = '연결 오류 (봇 대전 이용 가능)';
+        statusEl.className = 'text-rose-400 font-bold';
+      }
+    }
+
+    initMultiplayerBackend();
+
     // --------------------------------------------------------------------------
     // 1. SYNTHESIZED SOUND ENGINE (Tone.js)
     // --------------------------------------------------------------------------
@@ -991,6 +1104,7 @@
     // 4. GLOBAL GAME STATE
     // --------------------------------------------------------------------------
     const state = {
+      gameMode: 'bot', // 'bot' | 'pvp'
       phase: 'menu', // 'menu' | 'map_vote' | 'loadout' | 'playing' | 'paused' | 'round_end' | 'match_end'
       botCount: 1,   // 1 = 1v1, 2 = 2v2, 3 = 3v3
       difficulty: 'normal',
@@ -1014,7 +1128,22 @@
       lastPointerY: 0,
       autoFire: false,
       autoFireHoldTimer: 0,
-      spectateIndex: 0
+      spectateIndex: 0,
+      // PvP Multiplayer State
+      pvpRoomCode: null,
+      pvpRole: null, // 'host' | 'guest'
+      pvpRoomData: null,
+      pvpRoomUnsub: null,
+      pvpRemoteUnsub: null,
+      pvpSyncTimer: 0,
+      pvpLocalReady: false,
+      pvpLocalHitSeq: 0,
+      pvpPendingHit: null,
+      pvpLocalShotSeq: 0,
+      pvpPendingShot: null,
+      pvpLastProcessedHitSeq: 0,
+      pvpLastProcessedShotSeq: 0,
+      pvpRoundTransitionLock: false
     };
 
     const player = {
@@ -1054,6 +1183,7 @@
     const tracers = [];
     const particles = [];
     let mapObjects = [];
+    let remotePlayer = null;
 
     // --------------------------------------------------------------------------
     // 5. THREE.JS SCENE, CAMERA & RENDERER SETUP
@@ -1403,6 +1533,73 @@
         }
       }
       bots.length = 0;
+
+      if (remotePlayer) {
+        scene.remove(remotePlayer.group);
+        if (remotePlayer.hpEl && remotePlayer.hpEl.parentNode) {
+          remotePlayer.hpEl.parentNode.removeChild(remotePlayer.hpEl);
+        }
+        remotePlayer = null;
+      }
+    }
+
+    function createRemotePlayerAvatar(labelName, spawnPos) {
+      const group = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35, metalness: 0.35 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+      const visorMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.5), bodyMat);
+      torso.position.y = 1.05;
+      torso.castShadow = true;
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), bodyMat);
+      head.position.y = 1.85;
+      head.castShadow = true;
+
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.08), visorMat);
+      visor.position.set(0, 1.88, -0.23);
+
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.6, 0.36), darkMat);
+      legL.position.set(-0.22, 0.3, 0);
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.6, 0.36), darkMat);
+      legR.position.set(0.22, 0.3, 0);
+
+      const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.75), darkMat);
+      rifle.position.set(0.46, 1.25, -0.32);
+
+      group.add(torso, head, visor, legL, legR, rifle);
+      group.position.set(spawnPos.x, 0, spawnPos.z);
+      scene.add(group);
+
+      const hpEl = document.createElement('div');
+      hpEl.className = 'absolute -translate-x-1/2 -translate-y-full pointer-events-none flex flex-col items-center';
+      hpEl.innerHTML = `
+        <div class="text-[10px] font-display font-bold tracking-wider px-2 py-0.5 rounded bg-rose-950/90 text-amber-300 border border-rose-400/50 mb-0.5 whitespace-nowrap">
+          ⚔️ ${labelName}
+        </div>
+        <div class="w-16 h-1.5 bg-slate-950/90 rounded-full overflow-hidden border border-white/20">
+          <div class="remote-hp-fill h-full bg-rose-500 transition-all duration-100" style="width: 100%;"></div>
+        </div>
+      `;
+      worldUiLayer.appendChild(hpEl);
+
+      return {
+        name: labelName,
+        alive: true,
+        hp: 100,
+        maxHp: 100,
+        pos: new THREE.Vector3(spawnPos.x, 0, spawnPos.z),
+        targetPos: new THREE.Vector3(spawnPos.x, 0, spawnPos.z),
+        yaw: 0,
+        targetYaw: 0,
+        isSliding: false,
+        group,
+        legL,
+        legR,
+        hpEl,
+        hpFill: hpEl.querySelector('.remote-hp-fill')
+      };
     }
 
     function createBotEntity(id, name, team, spawnPos) {
@@ -1499,9 +1696,17 @@
       // Reset Player
       player.alive = true;
       player.hp = player.maxHp;
-      player.pos.set(mapCfg.playerSpawn.x, 0, mapCfg.playerSpawn.z);
+
+      if (state.gameMode === 'pvp' && state.pvpRole === 'guest') {
+        const guestSpawn = mapCfg.enemySpawns[0];
+        player.pos.set(guestSpawn.x, 0, guestSpawn.z);
+        player.yaw = Math.PI;
+      } else {
+        player.pos.set(mapCfg.playerSpawn.x, 0, mapCfg.playerSpawn.z);
+        player.yaw = 0;
+      }
+
       player.vel.set(0, 0, 0);
-      player.yaw = 0;
       player.pitch = 0;
       player.grounded = true;
       player.jumpsUsed = 0;
@@ -1521,17 +1726,25 @@
       updateViewmodelAppearance();
       updateZoomState(false);
 
-      // Spawn Ally Bots (for 2v2 and 3v3)
-      const allyCount = state.botCount - 1;
-      for (let i = 0; i < allyCount; i++) {
-        const sp = mapCfg.allySpawns[i % mapCfg.allySpawns.length];
-        bots.push(createBotEntity(`ally_${i}`, `ALLY #${i + 1}`, 'ally', sp));
-      }
+      if (state.gameMode === 'pvp') {
+        const oppSpawn = state.pvpRole === 'host' ? mapCfg.enemySpawns[0] : mapCfg.playerSpawn;
+        const oppLabel = state.pvpRole === 'host' ? 'PLAYER 2 (GUEST)' : 'PLAYER 1 (HOST)';
+        remotePlayer = createRemotePlayerAvatar(oppLabel, oppSpawn);
+        remotePlayer.yaw = state.pvpRole === 'host' ? Math.PI : 0;
+        remotePlayer.targetYaw = remotePlayer.yaw;
+      } else {
+        // Spawn Ally Bots (for 2v2 and 3v3)
+        const allyCount = state.botCount - 1;
+        for (let i = 0; i < allyCount; i++) {
+          const sp = mapCfg.allySpawns[i % mapCfg.allySpawns.length];
+          bots.push(createBotEntity(`ally_${i}`, `ALLY #${i + 1}`, 'ally', sp));
+        }
 
-      // Spawn Enemy Bots
-      for (let i = 0; i < state.botCount; i++) {
-        const sp = mapCfg.enemySpawns[i % mapCfg.enemySpawns.length];
-        bots.push(createBotEntity(`enemy_${i}`, `RIVAL BOT #${i + 1}`, 'enemy', sp));
+        // Spawn Enemy Bots
+        for (let i = 0; i < state.botCount; i++) {
+          const sp = mapCfg.enemySpawns[i % mapCfg.enemySpawns.length];
+          bots.push(createBotEntity(`enemy_${i}`, `RIVAL BOT #${i + 1}`, 'enemy', sp));
+        }
       }
 
       document.getElementById('spectator-banner').classList.add('hidden');
@@ -1877,12 +2090,79 @@
           }
         }
 
+        // Check Remote Human Opponent (1v1 PvP Mode)
+        let hitRemoteOpponent = false;
+        if (state.gameMode === 'pvp' && remotePlayer && remotePlayer.alive) {
+          const headBox = {
+            minX: remotePlayer.pos.x - 0.30,
+            maxX: remotePlayer.pos.x + 0.30,
+            minY: remotePlayer.pos.y + 1.58,
+            maxY: remotePlayer.pos.y + 2.14,
+            minZ: remotePlayer.pos.z - 0.30,
+            maxZ: remotePlayer.pos.z + 0.30
+          };
+          const bodyBox = {
+            minX: remotePlayer.pos.x - 0.48,
+            maxX: remotePlayer.pos.x + 0.48,
+            minY: remotePlayer.pos.y + 0.05,
+            maxY: remotePlayer.pos.y + 1.58,
+            minZ: remotePlayer.pos.z - 0.48,
+            maxZ: remotePlayer.pos.z + 0.48
+          };
+
+          const tHead = rayIntersectsAABB(eyeOrigin, dir, closestDist, headBox);
+          if (tHead !== null && tHead < closestDist) {
+            closestDist = tHead;
+            hitBot = null;
+            hitRemoteOpponent = true;
+            isHeadshot = true;
+            hitPoint = eyeOrigin.clone().addScaledVector(dir, tHead);
+          } else {
+            const tBody = rayIntersectsAABB(eyeOrigin, dir, closestDist, bodyBox);
+            if (tBody !== null && tBody < closestDist) {
+              closestDist = tBody;
+              hitBot = null;
+              hitRemoteOpponent = true;
+              isHeadshot = false;
+              hitPoint = eyeOrigin.clone().addScaledVector(dir, tBody);
+            }
+          }
+        }
+
         spawnTracer(muzzleWorld, hitPoint, w.color);
-        spawnHitParticles(hitPoint, hitBot ? (isHeadshot ? 0xfacc15 : 0xf43f5e) : w.color, hitBot ? 7 : 3);
+        spawnHitParticles(hitPoint, (hitBot || hitRemoteOpponent) ? (isHeadshot ? 0xfacc15 : 0xf43f5e) : w.color, (hitBot || hitRemoteOpponent) ? 7 : 3);
+
+        if (state.gameMode === 'pvp') {
+          state.pvpLocalShotSeq++;
+          state.pvpPendingShot = {
+            seq: state.pvpLocalShotSeq,
+            ox: muzzleWorld.x,
+            oy: muzzleWorld.y,
+            oz: muzzleWorld.z,
+            tx: hitPoint.x,
+            ty: hitPoint.y,
+            tz: hitPoint.z,
+            color: w.color
+          };
+        }
 
         if (hitBot) {
           const dmg = w.damage * (isHeadshot ? w.headMult : 1.0);
           damageBot(hitBot, dmg, isHeadshot, hitPoint);
+        } else if (hitRemoteOpponent) {
+          const dmg = w.damage * (isHeadshot ? w.headMult : 1.0);
+          triggerHitmarker(isHeadshot);
+          showFloatingDamage(hitPoint, dmg, isHeadshot);
+          remotePlayer.hp = Math.max(0, remotePlayer.hp - dmg);
+          updateHud();
+
+          state.pvpLocalHitSeq++;
+          state.pvpPendingHit = {
+            seq: state.pvpLocalHitSeq,
+            damage: dmg,
+            headshot: isHeadshot
+          };
+          syncLocalPvpState(true);
         }
       }
 
@@ -1906,6 +2186,20 @@
         const t = rayIntersectsAABB(eyeOrigin, forward, maxDist, c);
         if (t !== null && t < maxDist) {
           maxDist = t;
+        }
+      }
+
+      if (state.gameMode === 'pvp' && remotePlayer && remotePlayer.alive) {
+        const fullBox = {
+          minX: remotePlayer.pos.x - 0.48,
+          maxX: remotePlayer.pos.x + 0.48,
+          minY: remotePlayer.pos.y + 0.05,
+          maxY: remotePlayer.pos.y + 2.14,
+          minZ: remotePlayer.pos.z - 0.48,
+          maxZ: remotePlayer.pos.z + 0.48
+        };
+        if (rayIntersectsAABB(eyeOrigin, forward, maxDist, fullBox) !== null) {
+          return true;
         }
       }
 
@@ -1973,12 +2267,17 @@
         document.getElementById('bottom-player-hud').classList.add('hidden');
         spawnHitParticles(new THREE.Vector3(player.pos.x, player.pos.y + 1.1, player.pos.z), 0x38bdf8, 16);
 
-        const aliveAllies = bots.filter(b => b.alive && b.team === 'ally');
-        if (aliveAllies.length > 0) {
-          state.spectateIndex = 0;
-          document.getElementById('spectator-banner').classList.remove('hidden');
+        if (state.gameMode === 'pvp') {
+          syncLocalPvpState(true);
+          handleLocalPlayerDiedInPvp();
+        } else {
+          const aliveAllies = bots.filter(b => b.alive && b.team === 'ally');
+          if (aliveAllies.length > 0) {
+            state.spectateIndex = 0;
+            document.getElementById('spectator-banner').classList.remove('hidden');
+          }
+          checkRoundEndCondition();
         }
-        checkRoundEndCondition();
       }
       updateHud();
     }
@@ -2480,6 +2779,25 @@
     }
 
     function updateWorldUi() {
+      if (remotePlayer) {
+        if (!remotePlayer.alive || !remotePlayer.hpEl) {
+          if (remotePlayer.hpEl) remotePlayer.hpEl.classList.add('hidden');
+        } else {
+          const headWorld = new THREE.Vector3(remotePlayer.pos.x, remotePlayer.pos.y + 2.38, remotePlayer.pos.z);
+          const proj = headWorld.project(camera);
+          if (proj.z > 1 || !hasLineOfSight(camera.position, headWorld)) {
+            remotePlayer.hpEl.classList.add('hidden');
+          } else {
+            remotePlayer.hpEl.classList.remove('hidden');
+            const sx = (proj.x * 0.5 + 0.5) * window.innerWidth;
+            const sy = (-proj.y * 0.5 + 0.5) * window.innerHeight;
+            remotePlayer.hpEl.style.left = `${sx}px`;
+            remotePlayer.hpEl.style.top = `${sy}px`;
+            remotePlayer.hpFill.style.width = `${(remotePlayer.hp / remotePlayer.maxHp) * 100}%`;
+          }
+        }
+      }
+
       for (const b of bots) {
         if (!b.alive || !b.hpEl) continue;
         const headWorld = new THREE.Vector3(b.pos.x, b.pos.y + 2.35, b.pos.z);
@@ -2504,10 +2822,14 @@
       document.getElementById('round-label').textContent = `ROUND ${state.round}`;
 
       const mapCfg = MAPS_CATALOG.find(m => m.id === state.selectedMapId) || MAPS_CATALOG[0];
-      document.getElementById('hud-map-label').textContent = mapCfg.name;
+      document.getElementById('hud-map-label').textContent = state.gameMode === 'pvp'
+        ? `${mapCfg.name} · ROOM ${state.pvpRoomCode || ''}`
+        : mapCfg.name;
 
       const allyAliveCount = (player.alive ? 1 : 0) + bots.filter(b => b.alive && b.team === 'ally').length;
-      const enemyAliveCount = bots.filter(b => b.alive && b.team === 'enemy').length;
+      const enemyAliveCount = state.gameMode === 'pvp'
+        ? (remotePlayer && remotePlayer.alive ? 1 : 0)
+        : bots.filter(b => b.alive && b.team === 'enemy').length;
       document.getElementById('ally-alive-label').textContent = `${allyAliveCount} ALIVE`;
       document.getElementById('enemy-alive-label').textContent = `${enemyAliveCount} ALIVE`;
 
@@ -2551,8 +2873,404 @@
     }
 
     // --------------------------------------------------------------------------
-    // 12. MATCH FLOW: MAP VOTE -> LOADOUT -> ROUNDS -> END
+    // 12. MATCH FLOW: PVP ROOMS + MAP VOTE -> LOADOUT -> ROUNDS -> END
     // --------------------------------------------------------------------------
+    function setPvpMessage(msg, type = 'info') {
+      const box = document.getElementById('pvp-message-box');
+      if (!msg) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      if (type === 'error') {
+        box.className = 'text-xs font-bold px-3.5 py-2.5 rounded-xl border text-center bg-rose-500/20 border-rose-400/50 text-rose-200';
+      } else if (type === 'success') {
+        box.className = 'text-xs font-bold px-3.5 py-2.5 rounded-xl border text-center bg-emerald-500/20 border-emerald-400/50 text-emerald-200';
+      } else {
+        box.className = 'text-xs font-bold px-3.5 py-2.5 rounded-xl border text-center bg-sky-500/20 border-sky-400/50 text-sky-200';
+      }
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function cleanupPvpListeners() {
+      if (state.pvpRoomUnsub) {
+        state.pvpRoomUnsub();
+        state.pvpRoomUnsub = null;
+      }
+      if (state.pvpRemoteUnsub) {
+        state.pvpRemoteUnsub();
+        state.pvpRemoteUnsub = null;
+      }
+    }
+
+    async function leavePvpRoom() {
+      const oldCode = state.pvpRoomCode;
+      const oldRole = state.pvpRole;
+      cleanupPvpListeners();
+
+      if (db && currentUser && oldCode && oldRole === 'host') {
+        try {
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', oldCode);
+          await updateDoc(roomRef, { status: 'closed' });
+        } catch (e) {}
+      }
+
+      state.pvpRoomCode = null;
+      state.pvpRole = null;
+      state.pvpRoomData = null;
+      state.pvpLocalReady = false;
+      state.pvpPendingHit = null;
+      state.pvpPendingShot = null;
+      state.pvpLastProcessedHitSeq = 0;
+      state.pvpLastProcessedShotSeq = 0;
+
+      document.getElementById('pvp-waiting-box').classList.add('hidden');
+      document.getElementById('pvp-entry-controls').classList.remove('hidden');
+      setPvpMessage('');
+    }
+
+    async function createPvpRoom() {
+      if (!db || !currentUser) {
+        setPvpMessage('멀티플레이 서버에 연결되지 않아 방을 만들 수 없습니다.', 'error');
+        return;
+      }
+
+      await leavePvpRoom();
+      const code = generateRoomCode();
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', code);
+
+      try {
+        const initialRoom = {
+          roomCode: code,
+          status: 'waiting',
+          hostId: currentUserId,
+          guestId: null,
+          round: 1,
+          maxWins: 5,
+          hostScore: 0,
+          guestScore: 0,
+          hostVoteMapId: 'arena',
+          guestVoteMapId: null,
+          selectedMapId: 'arena',
+          hostReady: false,
+          guestReady: false,
+          roundWinner: null,
+          updatedAt: Date.now()
+        };
+
+        await setDoc(roomRef, initialRoom);
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'pvp_player_states', `${code}_host`), {
+          x: 0, y: 0, z: 29, yaw: 0, pitch: 0, hp: 100, alive: true, isSliding: false, ts: Date.now()
+        });
+
+        state.pvpRoomCode = code;
+        state.pvpRole = 'host';
+        state.pvpRoomData = initialRoom;
+
+        document.getElementById('pvp-entry-controls').classList.add('hidden');
+        document.getElementById('pvp-waiting-box').classList.remove('hidden');
+        document.getElementById('created-room-code').textContent = code;
+        setPvpMessage('');
+
+        subscribeToPvpRoom(code);
+      } catch (err) {
+        setPvpMessage('방 생성 중 오류가 발생했습니다. 다시 시도해주세요.', 'error');
+      }
+    }
+
+    async function joinPvpRoom() {
+      if (!db || !currentUser) {
+        setPvpMessage('멀티플레이 서버에 연결되지 않아 입장할 수 없습니다.', 'error');
+        return;
+      }
+
+      const rawInput = document.getElementById('join-room-input').value.trim().toUpperCase();
+      if (rawInput.length !== 6) {
+        setPvpMessage('6자리 방 코드를 정확히 입력해주세요.', 'error');
+        return;
+      }
+
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', rawInput);
+        const snap = await getDoc(roomRef);
+
+        if (!snap.exists()) {
+          setPvpMessage('존재하지 않는 방 코드입니다. 다시 확인해주세요.', 'error');
+          return;
+        }
+
+        const data = snap.data();
+        if (data.status !== 'waiting' || data.guestId) {
+          setPvpMessage('이미 인원이 가득 찼거나 종료된 방입니다.', 'error');
+          return;
+        }
+
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'pvp_player_states', `${rawInput}_guest`), {
+          x: 0, y: 0, z: -29, yaw: Math.PI, pitch: 0, hp: 100, alive: true, isSliding: false, ts: Date.now()
+        });
+
+        await updateDoc(roomRef, {
+          guestId: currentUserId,
+          status: 'map_vote',
+          updatedAt: Date.now()
+        });
+
+        state.pvpRoomCode = rawInput;
+        state.pvpRole = 'guest';
+        setPvpMessage('방 입장 성공! 맵 투표로 이동합니다...', 'success');
+
+        subscribeToPvpRoom(rawInput);
+      } catch (err) {
+        setPvpMessage('방 입장 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    function subscribeToPvpRoom(code) {
+      cleanupPvpListeners();
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', code);
+
+      state.pvpRoomUnsub = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        const room = snap.data();
+        const prevRoom = state.pvpRoomData;
+        state.pvpRoomData = room;
+
+        if (room.status === 'closed') {
+          leavePvpRoom();
+          document.getElementById('map-vote-overlay').classList.add('hidden');
+          document.getElementById('loadout-overlay').classList.add('hidden');
+          document.getElementById('hud').classList.add('hidden');
+          document.getElementById('menu-overlay').classList.remove('hidden');
+          setPvpMessage('상대방이 방을 나갔습니다.', 'error');
+          return;
+        }
+
+        // Sync scores & round
+        state.round = room.round || 1;
+        if (state.pvpRole === 'host') {
+          state.playerScore = room.hostScore || 0;
+          state.botScore = room.guestScore || 0;
+        } else {
+          state.playerScore = room.guestScore || 0;
+          state.botScore = room.hostScore || 0;
+        }
+
+        // Phase transitions driven by Room state
+        if (room.status === 'map_vote') {
+          if (state.phase !== 'map_vote') {
+            openMapVotePhase();
+          } else {
+            renderMapVoteCards();
+          }
+          // Host auto-advances when both have voted
+          if (state.pvpRole === 'host' && room.hostVoteMapId && room.guestVoteMapId) {
+            finalizeMapVote();
+          }
+        } else if (room.status === 'loadout') {
+          if (state.phase !== 'loadout') {
+            state.selectedMapId = room.selectedMapId || 'arena';
+            buildArena(state.selectedMapId);
+            openLoadoutPhase();
+          }
+          updatePvpLoadoutReadyLabels(room);
+          if (state.pvpRole === 'host' && room.hostReady && room.guestReady) {
+            startMatchAfterLoadout();
+          }
+        } else if (room.status === 'playing') {
+          if (state.phase !== 'playing' || (prevRoom && prevRoom.round !== room.round)) {
+            if (state.loadoutInterval) {
+              clearInterval(state.loadoutInterval);
+              state.loadoutInterval = null;
+            }
+            state.pvpRoundTransitionLock = false;
+            state.selectedMapId = room.selectedMapId || 'arena';
+            document.getElementById('map-vote-overlay').classList.add('hidden');
+            document.getElementById('loadout-overlay').classList.add('hidden');
+            document.getElementById('menu-overlay').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            startNewRound();
+            requestSafePointerLock();
+          }
+        } else if (room.status === 'round_end') {
+          if (state.phase === 'playing') {
+            state.phase = 'round_end';
+            updateHud();
+            const iWonRound = room.roundWinner === state.pvpRole;
+            showRoundBanner(
+              iWonRound ? 'ROUND WON!' : 'ROUND LOST',
+              iWonRound ? 'OPPONENT ELIMINATED' : 'YOU WERE ELIMINATED',
+              iWonRound ? 'text-sky-400' : 'text-rose-400'
+            );
+            if (state.pvpRole === 'host') {
+              setTimeout(async () => {
+                if (state.pvpRoomData && state.pvpRoomData.status === 'round_end') {
+                  try {
+                    await updateDoc(roomRef, {
+                      round: (state.pvpRoomData.round || 1) + 1,
+                      status: 'playing',
+                      roundWinner: null,
+                      updatedAt: Date.now()
+                    });
+                  } catch (e) {}
+                }
+              }, 2300);
+            }
+          }
+        } else if (room.status === 'match_end') {
+          if (state.phase !== 'match_end') {
+            const iWonMatch = state.playerScore >= (room.maxWins || 5);
+            endMatch(iWonMatch);
+          }
+        }
+      }, () => {});
+
+      // Subscribe to Remote Opponent's real-time state doc
+      const oppRole = state.pvpRole === 'host' ? 'guest' : 'host';
+      const remoteRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_player_states', `${code}_${oppRole}`);
+
+      state.pvpRemoteUnsub = onSnapshot(remoteRef, (snap) => {
+        if (!snap.exists()) return;
+        const rData = snap.data();
+
+        if (remotePlayer) {
+          remotePlayer.targetPos.set(rData.x || 0, rData.y || 0, rData.z || 0);
+          remotePlayer.targetYaw = rData.yaw || 0;
+          remotePlayer.isSliding = !!rData.isSliding;
+          remotePlayer.hp = typeof rData.hp === 'number' ? rData.hp : 100;
+          remotePlayer.alive = rData.alive !== false;
+          remotePlayer.group.visible = remotePlayer.alive;
+        }
+
+        // Process incoming hit from opponent
+        if (rData.hitSeq && rData.hitSeq > state.pvpLastProcessedHitSeq) {
+          state.pvpLastProcessedHitSeq = rData.hitSeq;
+          if (state.phase === 'playing' && player.alive && rData.hitDamage > 0) {
+            damagePlayer(rData.hitDamage);
+          }
+        }
+
+        // Process incoming shot tracer from opponent
+        if (rData.shotSeq && rData.shotSeq > state.pvpLastProcessedShotSeq) {
+          state.pvpLastProcessedShotSeq = rData.shotSeq;
+          if (state.phase === 'playing' && rData.shotOx !== undefined) {
+            const sOrig = new THREE.Vector3(rData.shotOx, rData.shotOy, rData.shotOz);
+            const sTarg = new THREE.Vector3(rData.shotTx, rData.shotTy, rData.shotTz);
+            spawnTracer(sOrig, sTarg, rData.shotColor || 0xf43f5e);
+            spawnHitParticles(sTarg, rData.shotColor || 0xf43f5e, 3);
+          }
+        }
+      }, () => {});
+    }
+
+    async function syncLocalPvpState(forceImmediate = false) {
+      if (state.gameMode !== 'pvp' || !db || !currentUser || !state.pvpRoomCode || !state.pvpRole) return;
+      const myRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_player_states', `${state.pvpRoomCode}_${state.pvpRole}`);
+
+      const payload = {
+        x: Number(player.pos.x.toFixed(3)),
+        y: Number(player.pos.y.toFixed(3)),
+        z: Number(player.pos.z.toFixed(3)),
+        yaw: Number(player.yaw.toFixed(3)),
+        pitch: Number(player.pitch.toFixed(3)),
+        hp: Math.ceil(player.hp),
+        alive: player.alive,
+        isSliding: player.isSliding,
+        ts: Date.now()
+      };
+
+      if (state.pvpPendingHit) {
+        payload.hitSeq = state.pvpPendingHit.seq;
+        payload.hitDamage = state.pvpPendingHit.damage;
+        payload.hitHeadshot = state.pvpPendingHit.headshot;
+        if (forceImmediate) state.pvpPendingHit = null;
+      }
+
+      if (state.pvpPendingShot) {
+        payload.shotSeq = state.pvpPendingShot.seq;
+        payload.shotOx = Number(state.pvpPendingShot.ox.toFixed(2));
+        payload.shotOy = Number(state.pvpPendingShot.oy.toFixed(2));
+        payload.shotOz = Number(state.pvpPendingShot.oz.toFixed(2));
+        payload.shotTx = Number(state.pvpPendingShot.tx.toFixed(2));
+        payload.shotTy = Number(state.pvpPendingShot.ty.toFixed(2));
+        payload.shotTz = Number(state.pvpPendingShot.tz.toFixed(2));
+        payload.shotColor = state.pvpPendingShot.color;
+        if (forceImmediate) state.pvpPendingShot = null;
+      }
+
+      try {
+        await setDoc(myRef, payload, { merge: true });
+      } catch (e) {}
+    }
+
+    async function handleLocalPlayerDiedInPvp() {
+      if (state.pvpRoundTransitionLock || !db || !currentUser || !state.pvpRoomCode) return;
+      state.pvpRoundTransitionLock = true;
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', state.pvpRoomCode);
+      const room = state.pvpRoomData || {};
+      const oppRole = state.pvpRole === 'host' ? 'guest' : 'host';
+      const newHostScore = (room.hostScore || 0) + (oppRole === 'host' ? 1 : 0);
+      const newGuestScore = (room.guestScore || 0) + (oppRole === 'guest' ? 1 : 0);
+      const maxW = room.maxWins || 5;
+      const isMatchFinished = newHostScore >= maxW || newGuestScore >= maxW;
+
+      try {
+        await updateDoc(roomRef, {
+          hostScore: newHostScore,
+          guestScore: newGuestScore,
+          roundWinner: oppRole,
+          status: isMatchFinished ? 'match_end' : 'round_end',
+          updatedAt: Date.now()
+        });
+      } catch (e) {}
+    }
+
+    function updatePvpLoadoutReadyLabels(room) {
+      const bar = document.getElementById('pvp-loadout-ready-bar');
+      if (state.gameMode !== 'pvp') {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      const hEl = document.getElementById('pvp-host-ready-label');
+      const gEl = document.getElementById('pvp-guest-ready-label');
+
+      hEl.textContent = room.hostReady ? 'HOST: ✅ 준비 완료' : 'HOST: 무기 선택 중...';
+      hEl.className = room.hostReady ? 'text-emerald-400' : 'text-slate-400';
+      gEl.textContent = room.guestReady ? 'GUEST: ✅ 준비 완료' : 'GUEST: 무기 선택 중...';
+      gEl.className = room.guestReady ? 'text-emerald-400' : 'text-slate-400';
+    }
+
+    function updateRemotePlayerVisuals(dt) {
+      if (!remotePlayer || !remotePlayer.alive) return;
+      const prevPos = remotePlayer.pos.clone();
+      remotePlayer.pos.lerp(remotePlayer.targetPos, Math.min(1, dt * 15));
+      remotePlayer.yaw = remotePlayer.targetYaw;
+
+      remotePlayer.group.position.copy(remotePlayer.pos);
+      remotePlayer.group.rotation.y = remotePlayer.yaw;
+      remotePlayer.group.scale.y = remotePlayer.isSliding ? 0.6 : 1.0;
+
+      const movedDist = prevPos.distanceTo(remotePlayer.pos);
+      if (movedDist > 0.01 && !remotePlayer.isSliding) {
+        const swing = Math.sin(performance.now() * 0.014) * 0.55;
+        remotePlayer.legL.rotation.x = swing;
+        remotePlayer.legR.rotation.x = -swing;
+      } else {
+        remotePlayer.legL.rotation.x = 0;
+        remotePlayer.legR.rotation.x = 0;
+      }
+    }
+
     function showRoundBanner(title, sub, colorClass = 'text-white') {
       const banner = document.getElementById('round-banner');
       const titleEl = document.getElementById('round-banner-title');
@@ -2573,11 +3291,15 @@
       state.playerVoteMapId = MAPS_CATALOG[0].id;
       state.botVotes = {};
 
-      // Simulate bots voting over the first few seconds
-      const totalBots = (state.botCount - 1) + state.botCount;
-      for (let i = 0; i < totalBots; i++) {
-        const randMap = MAPS_CATALOG[Math.floor(Math.random() * MAPS_CATALOG.length)];
-        state.botVotes[`bot_${i}`] = randMap.id;
+      if (state.gameMode === 'bot') {
+        const totalBots = (state.botCount - 1) + state.botCount;
+        for (let i = 0; i < totalBots; i++) {
+          const randMap = MAPS_CATALOG[Math.floor(Math.random() * MAPS_CATALOG.length)];
+          state.botVotes[`bot_${i}`] = randMap.id;
+        }
+        document.getElementById('map-vote-status').textContent = '원하는 맵을 클릭해 투표하세요! 봇들도 함께 투표합니다.';
+      } else {
+        document.getElementById('map-vote-status').textContent = `방 코드 [${state.pvpRoomCode}] · 두 플레이어가 투표한 맵이 선택됩니다!`;
       }
 
       document.getElementById('menu-overlay').classList.add('hidden');
@@ -2604,10 +3326,20 @@
 
       const voteCounts = {};
       for (const m of MAPS_CATALOG) voteCounts[m.id] = 0;
-      voteCounts[state.playerVoteMapId]++;
-      for (const key in state.botVotes) {
-        const vid = state.botVotes[key];
-        if (voteCounts[vid] !== undefined) voteCounts[vid]++;
+
+      if (state.gameMode === 'pvp' && state.pvpRoomData) {
+        if (state.pvpRoomData.hostVoteMapId && voteCounts[state.pvpRoomData.hostVoteMapId] !== undefined) {
+          voteCounts[state.pvpRoomData.hostVoteMapId]++;
+        }
+        if (state.pvpRoomData.guestVoteMapId && voteCounts[state.pvpRoomData.guestVoteMapId] !== undefined) {
+          voteCounts[state.pvpRoomData.guestVoteMapId]++;
+        }
+      } else {
+        voteCounts[state.playerVoteMapId]++;
+        for (const key in state.botVotes) {
+          const vid = state.botVotes[key];
+          if (voteCounts[vid] !== undefined) voteCounts[vid]++;
+        }
       }
 
       for (const m of MAPS_CATALOG) {
@@ -2631,20 +3363,56 @@
           <div class="font-display text-2xl font-black text-white tracking-tight">${m.name}</div>
           <p class="text-xs text-slate-300/90 mt-1 leading-relaxed">${m.desc}</p>
         `;
-        card.addEventListener('click', () => {
+        card.addEventListener('click', async () => {
           sound.init();
           sound.playUiClick();
           state.playerVoteMapId = m.id;
           renderMapVoteCards();
+
+          if (state.gameMode === 'pvp' && db && currentUser && state.pvpRoomCode) {
+            try {
+              const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', state.pvpRoomCode);
+              const field = state.pvpRole === 'host' ? 'hostVoteMapId' : 'guestVoteMapId';
+              await updateDoc(roomRef, { [field]: m.id, updatedAt: Date.now() });
+            } catch (e) {}
+          }
         });
         grid.appendChild(card);
       }
     }
 
-    function finalizeMapVote() {
+    async function finalizeMapVote() {
       if (state.voteInterval) {
         clearInterval(state.voteInterval);
         state.voteInterval = null;
+      }
+
+      if (state.gameMode === 'pvp') {
+        if (!db || !currentUser || !state.pvpRoomCode) return;
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', state.pvpRoomCode);
+
+        // Ensure local vote is recorded first
+        const myField = state.pvpRole === 'host' ? 'hostVoteMapId' : 'guestVoteMapId';
+        try {
+          await updateDoc(roomRef, { [myField]: state.playerVoteMapId });
+        } catch (e) {}
+
+        if (state.pvpRole === 'host') {
+          const r = state.pvpRoomData || {};
+          const hVote = r.hostVoteMapId || state.playerVoteMapId;
+          const gVote = r.guestVoteMapId || hVote;
+          const chosen = Math.random() < 0.5 ? hVote : gVote;
+          try {
+            await updateDoc(roomRef, {
+              selectedMapId: chosen,
+              status: 'loadout',
+              hostReady: false,
+              guestReady: false,
+              updatedAt: Date.now()
+            });
+          } catch (e) {}
+        }
+        return;
       }
 
       const voteCounts = {};
@@ -2673,9 +3441,19 @@
       state.phase = 'loadout';
       state.activeLoadoutSlot = 0;
       state.loadoutTimeLeft = 15;
+      state.pvpLocalReady = false;
 
       const mapCfg = MAPS_CATALOG.find(m => m.id === state.selectedMapId) || MAPS_CATALOG[0];
       document.getElementById('loadout-selected-map-badge').textContent = `MAP: ${mapCfg.name}`;
+
+      const deployBtn = document.getElementById('deploy-match-btn');
+      deployBtn.textContent = state.gameMode === 'pvp' ? '준비 완료 (READY) ✅' : '전투 시작 (DEPLOY) ⚔️';
+
+      if (state.gameMode === 'pvp' && state.pvpRoomData) {
+        updatePvpLoadoutReadyLabels(state.pvpRoomData);
+      } else {
+        document.getElementById('pvp-loadout-ready-bar').classList.add('hidden');
+      }
 
       document.getElementById('map-vote-overlay').classList.add('hidden');
       document.getElementById('loadout-overlay').classList.remove('hidden');
@@ -2736,32 +3514,29 @@
           isCurrentTarget
             ? 'bg-sky-500/20 border-sky-400'
             : 'bg-slate-950/75 border-white/10 hover:border-white/25 hover:bg-slate-900'
-        }`;
-        card.innerHTML = `
-          <div class="flex items-center justify-between gap-1 mb-1">
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${w.badgeClass}">${w.category}</span>
-            ${
-              equippedInSlot !== -1
-                ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">[${equippedInSlot + 1}] 장착됨</span>`
-                : ''
-            }
-          </div>
-          <div class="font-display text-xl font-black text-white">${w.name}</div>
-          <p class="text-[11px] text-slate-300 mt-0.5 line-clamp-2">${w.krDesc}</p>
-          <div class="text-[10px] font-semibold text-sky-300 mt-1.5">${w.statText}</div>
-        `;
-        card.addEventListener('click', () => {
-          sound.playUiClick();
-          state.loadoutIds[state.activeLoadoutSlot] = w.id;
-          // Auto-advance to next slot for quick selection
-          state.activeLoadoutSlot = (state.activeLoadoutSlot + 1) % 3;
-          renderLoadoutUI();
-        });
-        arsenalGrid.appendChild(card);
-      }
-    }
+    async function startMatchAfterLoadout() {
+      if (state.gameMode === 'pvp') {
+        if (!db || !currentUser || !state.pvpRoomCode) return;
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'pvp_rooms', state.pvpRoomCode);
+        const readyField = state.pvpRole === 'host' ? 'hostReady' : 'guestReady';
+        state.pvpLocalReady = true;
+        document.getElementById('deploy-match-btn').textContent = '상대방 준비 대기 중...';
 
-    function startMatchAfterLoadout() {
+        try {
+          await updateDoc(roomRef, { [readyField]: true, updatedAt: Date.now() });
+          if (state.pvpRole === 'host' && (state.loadoutTimeLeft <= 0 || (state.pvpRoomData && state.pvpRoomData.guestReady))) {
+            await updateDoc(roomRef, {
+              status: 'playing',
+              round: 1,
+              hostScore: 0,
+              guestScore: 0,
+              updatedAt: Date.now()
+            });
+          }
+        } catch (e) {}
+        return;
+      }
+
       if (state.loadoutInterval) {
         clearInterval(state.loadoutInterval);
         state.loadoutInterval = null;
@@ -2782,11 +3557,14 @@
     function startNewRound() {
       state.phase = 'playing';
       spawnRoundEntities();
+      if (state.gameMode === 'pvp') {
+        syncLocalPvpState(true);
+      }
       showRoundBanner(`ROUND ${state.round}`, `FIRST TO ${state.maxWins} WINS`, 'text-white');
     }
 
     function checkRoundEndCondition() {
-      if (state.phase !== 'playing') return;
+      if (state.phase !== 'playing' || state.gameMode === 'pvp') return;
 
       const allyAlive = player.alive || bots.some(b => b.alive && b.team === 'ally');
       const enemyAlive = bots.some(b => b.alive && b.team === 'enemy');
@@ -2841,8 +3619,16 @@
         ? `MATCH <span class="text-sky-400">VICTORY!</span>`
         : `MATCH <span class="text-rose-400">DEFEAT</span>`;
       sub.textContent = `최종 스코어 ${state.playerScore} : ${state.botScore} · 다시 도전해보세요!`;
-      startBtn.textContent = 'REMATCH (맵 투표 시작)';
-      resetBtn.classList.add('hidden');
+
+      if (state.gameMode === 'pvp') {
+        leavePvpRoom();
+        startBtn.classList.add('hidden');
+        resetBtn.classList.add('hidden');
+      } else {
+        startBtn.classList.remove('hidden');
+        startBtn.textContent = 'REMATCH (맵 투표 시작)';
+        resetBtn.classList.add('hidden');
+      }
 
       menu.classList.remove('hidden');
     }
@@ -2855,6 +3641,7 @@
 
       document.getElementById('menu-title').innerHTML = `GAME <span class="text-sky-400">PAUSED</span>`;
       document.getElementById('menu-subtitle').textContent = `ROUND ${state.round} · 현재 스코어 ${state.playerScore} : ${state.botScore}`;
+      document.getElementById('start-btn').classList.remove('hidden');
       document.getElementById('start-btn').textContent = 'RESUME MATCH (계속하기)';
       document.getElementById('reset-match-btn').classList.remove('hidden');
       document.getElementById('menu-overlay').classList.remove('hidden');
@@ -2930,11 +3717,90 @@
       document.getElementById('sens-value').textContent = `${state.sensitivity.toFixed(1)}x`;
     });
 
+    // Bot vs PvP Mode Tab Switchers
+    document.getElementById('tab-bot-mode').addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      if (state.pvpRoomCode) leavePvpRoom();
+      state.gameMode = 'bot';
+      document.getElementById('tab-bot-mode').className = 'py-2.5 rounded-xl font-display font-bold text-base bg-sky-500/25 border border-sky-400/60 text-white transition cursor-pointer';
+      document.getElementById('tab-pvp-mode').className = 'py-2.5 rounded-xl font-display font-bold text-base text-slate-400 hover:text-white transition cursor-pointer';
+      document.getElementById('bot-setup-section').classList.remove('hidden');
+      document.getElementById('pvp-setup-section').classList.add('hidden');
+      document.getElementById('start-btn').classList.remove('hidden');
+    });
+
+    document.getElementById('tab-pvp-mode').addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      state.gameMode = 'pvp';
+      document.getElementById('tab-pvp-mode').className = 'py-2.5 rounded-xl font-display font-bold text-base bg-amber-500/25 border border-amber-400/60 text-white transition cursor-pointer';
+      document.getElementById('tab-bot-mode').className = 'py-2.5 rounded-xl font-display font-bold text-base text-slate-400 hover:text-white transition cursor-pointer';
+      document.getElementById('bot-setup-section').classList.add('hidden');
+      document.getElementById('pvp-setup-section').classList.remove('hidden');
+      document.getElementById('start-btn').classList.add('hidden');
+    });
+
+    document.getElementById('create-room-btn').addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      createPvpRoom();
+    });
+
+    document.getElementById('join-room-btn').addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      joinPvpRoom();
+    });
+
+    document.getElementById('join-room-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        sound.init();
+        joinPvpRoom();
+      }
+    });
+
+    document.getElementById('copy-room-code-btn').addEventListener('click', () => {
+      if (!state.pvpRoomCode) return;
+      const tempInput = document.createElement('textarea');
+      tempInput.value = state.pvpRoomCode;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        setPvpMessage(`방 코드 [${state.pvpRoomCode}] 복사 완료! 상대에게 전달하세요.`, 'success');
+      } catch (e) {
+        setPvpMessage(`방 코드: ${state.pvpRoomCode}`, 'info');
+      }
+      document.body.removeChild(tempInput);
+    });
+
+    document.getElementById('leave-room-btn').addEventListener('click', () => {
+      sound.playUiClick();
+      leavePvpRoom();
+    });
+
     document.getElementById('start-btn').addEventListener('click', () => {
       sound.init();
       sound.playUiClick();
       if (state.phase === 'paused') {
         resumeGame();
+      } else {
+        openMapVotePhase();
+      }
+    });
+
+    document.getElementById('reset-match-btn').addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      if (state.gameMode === 'pvp') {
+        leavePvpRoom();
+        document.getElementById('hud').classList.add('hidden');
+        document.getElementById('crosshair-container').classList.add('hidden');
+        document.getElementById('reset-match-btn').classList.add('hidden');
+        document.getElementById('start-btn').classList.add('hidden');
+        document.getElementById('menu-title').innerHTML = `RIVALS <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-cyan-300">ARENA</span>`;
+        document.getElementById('menu-subtitle').textContent = '맵 투표와 무기 로드아웃 선택 후 5라운드를 먼저 승리하세요!';
       } else {
         openMapVotePhase();
       }
@@ -3148,7 +4014,16 @@
 
       if (state.phase === 'playing' || state.phase === 'round_end') {
         updatePlayer(dt);
-        updateBots(dt);
+        if (state.gameMode === 'pvp') {
+          updateRemotePlayerVisuals(dt);
+          state.pvpSyncTimer += dt;
+          if (state.pvpSyncTimer >= 0.075) {
+            state.pvpSyncTimer = 0;
+            syncLocalPvpState(false);
+          }
+        } else {
+          updateBots(dt);
+        }
         updateProjectilesAndEffects(dt);
         updateWorldUi();
       } else {
@@ -3161,9 +4036,11 @@
       renderer.render(scene, camera);
     }
 
-    window.onload = function () {
+    if (document.readyState === 'complete') {
       animate();
-    };
+    } else {
+      window.addEventListener('load', animate);
+    }
   </script>
 </body>
 </html>
