@@ -2963,6 +2963,27 @@
       openLoadoutSelectionPhase();
     }
 
+    function updatePvpReadyLabelsUI() {
+      const hostLabel = document.getElementById('pvp-host-ready-label');
+      const guestLabel = document.getElementById('pvp-guest-ready-label');
+      if (!hostLabel || !guestLabel) return;
+      
+      const hostPlayer = state.pvpParticipants[0];
+      const guestPlayer = state.pvpParticipants.find(p => p.id !== hostPlayer?.id && !p.isBot);
+
+      if (hostPlayer) {
+        hostLabel.textContent = hostPlayer.ready ? 'HOST: 준비 완료 ✔' : 'HOST: 무기 선택 중...';
+        hostLabel.className = hostPlayer.ready ? 'text-emerald-400 font-bold' : 'text-slate-400';
+      }
+      if (guestPlayer) {
+        guestLabel.textContent = guestPlayer.ready ? 'GUEST: 준비 완료 ✔' : 'GUEST: 무기 선택 중...';
+        guestLabel.className = guestPlayer.ready ? 'text-emerald-400 font-bold' : 'text-slate-400';
+      } else {
+        guestLabel.textContent = 'GUEST: AI 봇 할당됨';
+        guestLabel.className = 'text-slate-500';
+      }
+    }
+
     function openLoadoutSelectionPhase() {
       clearPhaseTimers();
       state.phase = 'loadout';
