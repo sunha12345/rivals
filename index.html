@@ -593,53 +593,53 @@
           if (typeof state !== 'undefined') state.pvpTransportMode = 'p2p';
           setPvpServerReadyUI('온라인 연결됨 (P2P 방 코드 대전) ●');
           return;
-        }
+        } else if (msg.type === 'shoot' && msg.round === state.round && oppBot) {
+          const startPt = new THREE.Vector3(oppBot.pos.x, oppBot.pos.y + 1.5, oppBot.pos.z);
+          const dir = new THREE.Vector3(Math.sin(oppBot.yaw), 0, Math.cos(oppBot.yaw));
+          spawnTracer(startPt, startPt.clone().addScaledVector(dir, 32), msg.color || 0xf43f5e, 0.04);
+        } else if (msg.type === 'bot_shoot' && msg.round === state.round && state.pvpRole === 'guest') {
+          const myTeam = state.pvpParticipants.find(p => p.id === currentUserId)?.team || 'blue';
+          const localBotTeam = (msg.actualTeam === myTeam) ? 'ally' : 'enemy';
+          const projColor = localBotTeam === 'ally' ? 0x38bdf8 : 0xf43f5e;
+          const projGeo = new THREE.SphereGeometry(0.11, 8, 8);
+          const projMat = new THREE.MeshBasicMaterial({ color: projColor });
+          const projMesh = new THREE.Mesh(projGeo, projMat);
+          const startPos = new THREE.Vector3(msg.ox, msg.oy, msg.oz);
+          projMesh.position.copy(startPos);
+          scene.add(projMesh);
 
-        const [appMod, authMod, fsMod] = await Promise.all([
-          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
-          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
-          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
-        ]);
-
-        fb = fsMod;
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = appMod.initializeApp(firebaseConfig);
-        auth = authMod.getAuth(app);
-        db = fsMod.getFirestore(app);
-
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await authMod.signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await authMod.signInAnonymously(auth);
-        }
-
-        currentUser = auth.currentUser;
-        currentUserId = currentUser?.uid || currentUserId;
-        if (uidEl) uidEl.textContent = currentUserId;
-        if (typeof state !== 'undefined') state.pvpTransportMode = 'firestore';
-        setPvpServerReadyUI('온라인 연결됨 (클라우드 서버) ●');
-      } catch (err) {
-        if (typeof state !== 'undefined') state.pvpTransportMode = 'p2p';
-        setPvpServerReadyUI('온라인 연결됨 (P2P 방 코드 대전) ●');
-      }
-    }
-
-    // --------------------------------------------------------------------------
-    // 1. SYNTHESIZED SOUND ENGINE (Tone.js)
-    // --------------------------------------------------------------------------
-    class SoundManager {
-      constructor() {
-        this.initialized = false;
-        this.noiseSynth = null;
-        this.punchSynth = null;
-        this.uiSynth = null;
-      }
-
-      init() {
-        if (this.initialized || typeof Tone === 'undefined') return;
-        try {
-          if (Tone.context && Tone.context.state !== 'running') {
-            Tone.start().catch(() => {});
+          enemyProjectiles.push({
+            mesh: projMesh,
+            pos: startPos,
+            vel: new THREE.Vector3(msg.vx, msg.vy, msg.vz),
+            damage: 0,
+            team: localBotTeam,
+            life: 2.2
+          });
+        } else if (msg.type === 'hit' && msg.round === state.round && msg.targetId === currentUserId) {
+          if (msg.dmg > 0) damagePlayer(msg.dmg);
+        } else if (msg.type === 'bot_hit' && msg.round === state.round && state.pvpRole === 'host') {
+          const targetBot = bots.find(b => b.participantId === msg.targetId && b.isBot);
+          if (targetBot && targetBot.alive) {
+            damageBot(targetBot, msg.dmg, msg.isHead, 'player');
+            broadcastHostBotsSnapshot();
+          }
+        } else if (msg.type === 'host_bots_sync' && msg.round === state.round && state.pvpRole === 'guest') {
+          if (msg.botStates) {
+            msg.botStates.forEach(bs => {
+              const b = bots.find(x => x.participantId === bs.id);
+              if (b) {
+                b.pos.set(bs.x, bs.y, bs.z);
+                b.yaw = bs.yaw;
+                b.hp = bs.hp;
+                if (!bs.alive && b.alive) {
+                  b.alive = false;
+                  b.mesh.group.visible = false;
+                  if (b.hpEl) b.hpEl.style.display = 'none';
+                  updateAliveCountHUD();
+                }
+              }
+            });
           }
           this.noiseSynth = new Tone.NoiseSynth({
             noise: { type: 'white' },
@@ -2239,34 +2239,19 @@
     // 13. DAMAGE, SPECTATOR & ROUND END LOGIC
     // --------------------------------------------------------------------------
     function damageBot(bot, amount, isHeadshot, attackerTeam = 'ally') {
-      if (!bot.alive || state.phase !== 'playing') return;
+      if (!bot.alive || state.phase !== 'playing' || amount <= 0) return;
+
+      // In PvP mode, remote human players own their own HP & death state.
+      // Forward AI bot projectile hits to that player's client instead of killing them locally on Host.
+      if (state.gameMode === 'pvp' && !bot.isBot) {
+        sendPvpHit(bot.participantId, amount, isHeadshot);
+        return;
+      }
+
       bot.hp -= amount;
-
-      // Keep bot combat-alert immediately upon taking damage
-      const stats = getBotCombatStats();
-      bot.alertTimer = 2.8;
-      bot.reactionTimer = Math.max(bot.reactionTimer, stats.reactionTime);
-
-      // Reaction slide dodge toward open space (avoid sliding straight into walls)
-      if (!bot.isSliding && bot.grounded && Math.random() < stats.slideChance) {
-        const botEye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.4, bot.pos.z);
-        const rightVec = new THREE.Vector3(Math.cos(bot.yaw), 0, -Math.sin(bot.yaw));
-        const leftVec = rightVec.clone().negate();
-
-        const rightClear = hasLineOfSight(botEye, botEye.clone().addScaledVector(rightVec, 4.5));
-        const leftClear = hasLineOfSight(botEye, botEye.clone().addScaledVector(leftVec, 4.5));
-
-        let side = Math.random() < 0.5 ? 1 : -1;
-        if (rightClear && !leftClear) side = 1;
-        else if (leftClear && !rightClear) side = -1;
-
-        if (rightClear || leftClear) {
-          bot.isSliding = true;
-          bot.slideTimer = 0.36;
-          bot.flankDir = side;
-          bot.strafeDir = side;
-          bot.slideDir.copy(side === 1 ? rightVec : leftVec).normalize();
-        }
+      if (bot.hp <= 0 && state.gameMode === 'pvp' && state.pvpRole === 'host') {
+        setTimeout(() => broadcastHostBotsSnapshot(), 0);
+      }
       }
 
       if (bot.hp <= 0) {
@@ -2407,21 +2392,29 @@
               projMesh.position.copy(botEye);
               scene.add(projMesh);
 
+              const projVel = shootDir.multiplyScalar(stats.projectileSpeed);
               enemyProjectiles.push({
                 mesh: projMesh,
                 pos: botEye.clone(),
-                vel: shootDir.multiplyScalar(stats.projectileSpeed),
+                vel: projVel,
                 damage: stats.damage,
                 team: bot.team,
                 life: 2.2
               });
 
-              bot.burstLeft--;
-              if (bot.burstLeft <= 0) {
-                bot.burstLeft = stats.burstSize;
-                bot.fireTimer = 0.58 * stats.fireIntervalMult;
-              } else {
-                bot.fireTimer = 0.14 * stats.fireIntervalMult;
+              if (state.gameMode === 'pvp' && state.pvpRole === 'host') {
+                sendP2pPacket({
+                  type: 'bot_shoot',
+                  round: state.round,
+                  botId: bot.participantId,
+                  actualTeam: bot.actualTeam,
+                  ox: Number(botEye.x.toFixed(2)),
+                  oy: Number(botEye.y.toFixed(2)),
+                  oz: Number(botEye.z.toFixed(2)),
+                  vx: Number(projVel.x.toFixed(2)),
+                  vy: Number(projVel.y.toFixed(2)),
+                  vz: Number(projVel.z.toFixed(2))
+                });
               }
             }
           }
