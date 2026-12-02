@@ -10,7 +10,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <!-- Tone.js (Synthesized Sound Effects) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-  <!-- PeerJS (Zero-Config WebRTC P2P Multiplayer for Room Code 1v1) -->
+  <!-- PeerJS (Zero-Config WebRTC P2P Multiplayer for Room PIN) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <!-- Google Fonts: Rajdhani & Inter -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -285,7 +285,7 @@
         </p>
       </div>
 
-      <!-- Mode Switch Tabs: Bot Match vs 1v1 PvP Room -->
+      <!-- Mode Switch Tabs: Bot Match vs PvP Room -->
       <div id="mode-tabs-bar" class="grid grid-cols-2 gap-2 p-1 bg-slate-950/80 border border-white/10 rounded-2xl mb-5">
         <button type="button" id="tab-bot-mode" class="py-2.5 rounded-xl font-display font-bold text-base bg-sky-500/25 border border-sky-400/60 text-white transition cursor-pointer">
           🤖 봇 대전 (VS BOTS)
@@ -318,11 +318,11 @@
         </div>
       </div>
 
-      <!-- 1 vs 1 PvP Room Lobby Section -->
+      <!-- PvP Room Lobby Section -->
       <div id="pvp-setup-section" class="hidden space-y-3.5 mb-5">
         <div class="bg-slate-950/80 border border-white/10 rounded-2xl p-3 text-xs flex items-center justify-between">
           <span class="text-slate-400 font-bold">멀티플레이 네트워크</span>
-          <span id="pvp-auth-status" class="text-amber-300 font-bold">연결 준비 중...</span>
+          <span id="pvp-auth-status" class="text-emerald-400 font-bold">온라인 연결됨 (P2P 방 코드 대전) ●</span>
         </div>
 
         <!-- Custom Player ID (Nickname) Input -->
@@ -372,11 +372,11 @@
           </div>
         </div>
 
-        <!-- Active Waiting Room Box (Shown for Host & Guests until full or 3-min timer expires) -->
+        <!-- Active Waiting Room Box (Shown for Host & Guests until 3-min timer expires or Host skips) -->
         <div id="pvp-waiting-box" class="hidden bg-slate-950/90 border-2 border-amber-400/50 rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="text-[11px] font-bold tracking-widest uppercase text-amber-300" id="pvp-lobby-mode-badge">2 VS 2 대기실 · PIN 코드</div>
+              <div class="text-[11px] font-bold tracking-widest uppercase text-amber-300" id="pvp-lobby-mode-badge">1 VS 1 대기실 · PIN 코드</div>
               <div class="flex items-center gap-2 mt-1">
                 <span id="created-room-code" class="font-display text-3xl font-black tracking-[0.22em] text-white bg-slate-900 border border-white/15 px-4 py-1 rounded-xl select-all">------</span>
                 <button type="button" id="copy-room-code-btn" class="bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 border border-sky-400/40 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
@@ -481,7 +481,7 @@
         </div>
       </div>
 
-      <!-- Random Team Assignment Summary Banner (Shown in PvP Mode) -->
+      <!-- Team Assignment Summary Banner (Shown in PvP Mode) -->
       <div id="pvp-team-assignment-bar" class="hidden mb-4 bg-slate-950/85 border border-white/15 rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
         <div class="bg-sky-500/15 border border-sky-400/40 rounded-xl px-3 py-2">
           <div class="font-display font-bold text-sky-300 text-sm mb-0.5">🔵 BLUE TEAM</div>
@@ -585,62 +585,56 @@
     }
 
     async function initMultiplayerBackend() {
-      const uidEl = document.getElementById('pvp-user-id-display');
-      if (uidEl) uidEl.textContent = currentUserId;
-
       try {
         if (typeof __firebase_config === 'undefined' || !__firebase_config) {
           if (typeof state !== 'undefined') state.pvpTransportMode = 'p2p';
           setPvpServerReadyUI('온라인 연결됨 (P2P 방 코드 대전) ●');
           return;
-        } else if (msg.type === 'shoot' && msg.round === state.round && oppBot) {
-          const startPt = new THREE.Vector3(oppBot.pos.x, oppBot.pos.y + 1.5, oppBot.pos.z);
-          const dir = new THREE.Vector3(Math.sin(oppBot.yaw), 0, Math.cos(oppBot.yaw));
-          spawnTracer(startPt, startPt.clone().addScaledVector(dir, 32), msg.color || 0xf43f5e, 0.04);
-        } else if (msg.type === 'bot_shoot' && msg.round === state.round && state.pvpRole === 'guest') {
-          const myTeam = state.pvpParticipants.find(p => p.id === currentUserId)?.team || 'blue';
-          const localBotTeam = (msg.actualTeam === myTeam) ? 'ally' : 'enemy';
-          const projColor = localBotTeam === 'ally' ? 0x38bdf8 : 0xf43f5e;
-          const projGeo = new THREE.SphereGeometry(0.11, 8, 8);
-          const projMat = new THREE.MeshBasicMaterial({ color: projColor });
-          const projMesh = new THREE.Mesh(projGeo, projMat);
-          const startPos = new THREE.Vector3(msg.ox, msg.oy, msg.oz);
-          projMesh.position.copy(startPos);
-          scene.add(projMesh);
+        }
 
-          enemyProjectiles.push({
-            mesh: projMesh,
-            pos: startPos,
-            vel: new THREE.Vector3(msg.vx, msg.vy, msg.vz),
-            damage: 0,
-            team: localBotTeam,
-            life: 2.2
-          });
-        } else if (msg.type === 'hit' && msg.round === state.round && msg.targetId === currentUserId) {
-          if (msg.dmg > 0) damagePlayer(msg.dmg);
-        } else if (msg.type === 'bot_hit' && msg.round === state.round && state.pvpRole === 'host') {
-          const targetBot = bots.find(b => b.participantId === msg.targetId && b.isBot);
-          if (targetBot && targetBot.alive) {
-            damageBot(targetBot, msg.dmg, msg.isHead, 'player');
-            broadcastHostBotsSnapshot();
-          }
-        } else if (msg.type === 'host_bots_sync' && msg.round === state.round && state.pvpRole === 'guest') {
-          if (msg.botStates) {
-            msg.botStates.forEach(bs => {
-              const b = bots.find(x => x.participantId === bs.id);
-              if (b) {
-                b.pos.set(bs.x, bs.y, bs.z);
-                b.yaw = bs.yaw;
-                b.hp = bs.hp;
-                if (!bs.alive && b.alive) {
-                  b.alive = false;
-                  b.mesh.group.visible = false;
-                  if (b.hpEl) b.hpEl.style.display = 'none';
-                  updateAliveCountHUD();
-                }
-              }
-            });
-          }
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+        ]);
+
+        fb = fsMod;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = appMod.initializeApp(firebaseConfig);
+        auth = authMod.getAuth(app);
+        db = fsMod.getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await authMod.signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await authMod.signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        currentUserId = currentUser?.uid || currentUserId;
+        if (typeof state !== 'undefined') state.pvpTransportMode = 'firestore';
+        setPvpServerReadyUI('온라인 연결됨 (클라우드 서버 + P2P) ●');
+      } catch (err) {
+        if (typeof state !== 'undefined') state.pvpTransportMode = 'p2p';
+        setPvpServerReadyUI('온라인 연결됨 (P2P 방 코드 대전) ●');
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 1. SYNTHESIZED SOUND ENGINE (Tone.js)
+    // --------------------------------------------------------------------------
+    class SoundManager {
+      constructor() {
+        this.initialized = false;
+        this.noiseSynth = null;
+        this.punchSynth = null;
+        this.uiSynth = null;
+      }
+
+      async init() {
+        if (this.initialized) return;
+        try {
+          await Tone.start();
           this.noiseSynth = new Tone.NoiseSynth({
             noise: { type: 'white' },
             envelope: { attack: 0.002, decay: 0.09, sustain: 0, release: 0.04 }
@@ -1212,7 +1206,7 @@
       lastPointerX: 0,
       lastPointerY: 0,
       pointerLockIgnoreUntil: 0,
-      // PvP Multiplayer State (Supports 1v1, 2v2, 3v3, Custom 6-digit PIN, Player Nickname, 3-min Auto-Bot Fill, Random Teams)
+      // PvP Multiplayer State
       pvpTransportMode: 'p2p', // 'firestore' | 'p2p'
       pvpTeamSize: 1,          // 1 = 1v1 (2p), 2 = 2v2 (4p), 3 = 3v3 (6p)
       playerNickname: 'Player_' + currentUserId.slice(0, 4).toUpperCase(),
@@ -1226,9 +1220,7 @@
       pvpSeenPackets: new Set(),
       pvpWaitSecondsLeft: 180,
       pvpWaitInterval: null,
-      pvpParticipants: [],     // [{ id, nickname, isBot, team: 'blue'|'red', slotIndex, voteMapId, ready, hp, maxHp, alive, x, y, z, yaw, color }]
-      pvpBlueScore: 0,
-      pvpRedScore: 0,
+      pvpParticipants: [],     // [{ id, nickname, isBot, team: 'blue'|'red', slotIndex, voteMapId, ready }]
       pvpReady: false,
       pvpSyncTimer: 0,
       pvpRoundEnding: false,
@@ -1402,14 +1394,12 @@
       addArenaBox(2, 12, ARENA_HALF * 2 + 2, ARENA_HALF, 6, 0, wallMat);
 
       if (mapId === 'arena') {
-        // Center High Bridge + Stepped Ramps
         addArenaBox(16, 1.2, 10, 0, 3.2, 0, accentMat);
         addArenaBox(4, 1.2, 4, -10, 1.8, 0, coverMat);
         addArenaBox(4, 1.2, 4, 10, 1.8, 0, coverMat);
         addArenaBox(4, 0.8, 4, -14, 0.4, 0, coverMat);
         addArenaBox(4, 0.8, 4, 14, 0.4, 0, coverMat);
 
-        // Team Covers
         addArenaBox(6, 2.8, 1.6, -9, 1.4, 15, blueTeamMat);
         addArenaBox(6, 2.8, 1.6, 9, 1.4, 15, blueTeamMat);
         addArenaBox(4, 2.2, 2.4, 0, 1.1, 19, coverMat);
@@ -1418,7 +1408,6 @@
         addArenaBox(6, 2.8, 1.6, 9, 1.4, -15, redTeamMat);
         addArenaBox(4, 2.2, 2.4, 0, 1.1, -19, coverMat);
 
-        // Side Pillars
         addArenaBox(3, 6.5, 3, -22, 3.25, 0, coverMat);
         addArenaBox(3, 6.5, 3, 22, 3.25, 0, coverMat);
 
@@ -1427,18 +1416,15 @@
         addJumpPad(-25, 0.15, -22, 0xf43f5e);
         addJumpPad(25, 0.15, -22, 0xf43f5e);
       } else if (mapId === 'construction') {
-        // Shipping Containers & Vertical Catwalks
         addArenaBox(12, 3.6, 4.5, -12, 1.8, 8, accentMat);
         addArenaBox(12, 3.6, 4.5, 12, 1.8, -8, redTeamMat);
         addArenaBox(10, 3.6, 4.5, 12, 1.8, 12, blueTeamMat);
         addArenaBox(10, 3.6, 4.5, -12, 1.8, -12, coverMat);
 
-        // Center Crane Platform + Steps
         addArenaBox(10, 1.0, 10, 0, 4.4, 0, accentMat);
         addArenaBox(4, 1.0, 4, 0, 2.2, 8, coverMat);
         addArenaBox(4, 1.0, 4, 0, 2.2, -8, coverMat);
 
-        // Corner Barricades
         addArenaBox(5, 2.4, 2, 0, 1.2, 21, coverMat);
         addArenaBox(5, 2.4, 2, 0, 1.2, -21, coverMat);
 
@@ -1447,17 +1433,14 @@
         addJumpPad(0, 0.15, 16, 0x38bdf8);
         addJumpPad(0, 0.15, -16, 0xf43f5e);
       } else if (mapId === 'crossroads') {
-        // Central Open Bunker + 4 Sniper Towers
         addArenaBox(8, 2.2, 8, 0, 1.1, 0, coverMat);
         addArenaBox(4, 3.8, 4, 0, 3.0, 0, accentMat);
 
-        // 4 Elevated Sniper Towers
         addArenaBox(6, 4.2, 6, -21, 2.1, 18, blueTeamMat);
         addArenaBox(6, 4.2, 6, 21, 2.1, 18, blueTeamMat);
         addArenaBox(6, 4.2, 6, -21, 2.1, -18, redTeamMat);
         addArenaBox(6, 4.2, 6, 21, 2.1, -18, redTeamMat);
 
-        // Low Mid Walls
         addArenaBox(7, 2.3, 1.5, -11, 1.15, 0, coverMat);
         addArenaBox(7, 2.3, 1.5, 11, 1.15, 0, coverMat);
 
@@ -1466,16 +1449,13 @@
         addJumpPad(-16, 0.15, -18, 0x10b981);
         addJumpPad(16, 0.15, -18, 0x10b981);
       } else if (mapId === 'station') {
-        // Twin Neon Trains + Overhead Overpass
         addArenaBox(4.8, 3.4, 22, -13, 1.7, 0, blueTeamMat);
         addArenaBox(4.8, 3.4, 22, 13, 1.7, 0, redTeamMat);
 
-        // High Overpass
         addArenaBox(24, 1.0, 6, 0, 4.0, 0, accentMat);
         addArenaBox(4, 1.5, 4, -7, 1.8, 14, coverMat);
         addArenaBox(4, 1.5, 4, 7, 1.8, -14, coverMat);
 
-        // Ticket Booths
         addArenaBox(5, 2.8, 3, 0, 1.4, 20, coverMat);
         addArenaBox(5, 2.8, 3, 0, 1.4, -20, coverMat);
 
@@ -1484,7 +1464,6 @@
         addJumpPad(-6, 0.15, -8, 0xc084fc);
         addJumpPad(6, 0.15, -8, 0xc084fc);
       } else if (mapId === 'backrooms') {
-        // Symmetrical CQC Maze Pillars & Partitions
         const pillarPositions = [
           [-14, 14], [0, 14], [14, 14],
           [-21, 0], [-7, 0], [7, 0], [21, 0],
@@ -1502,15 +1481,12 @@
         addJumpPad(-26, 0.15, 24, 0xfacc15);
         addJumpPad(26, 0.15, -24, 0xfacc15);
       } else if (mapId === 'glacier') {
-        // Glacier Spire + Tiered Ice Terraces
         addArenaBox(9, 5.0, 9, 0, 2.5, 0, accentMat);
         addArenaBox(16, 2.6, 16, 0, 1.3, 0, coverMat);
 
-        // Ice Slopes / Steps
         addArenaBox(6, 1.3, 4, 0, 0.65, 11, blueTeamMat);
         addArenaBox(6, 1.3, 4, 0, 0.65, -11, redTeamMat);
 
-        // Flank Ice Walls
         addArenaBox(2.5, 3.6, 12, -20, 1.8, 0, coverMat);
         addArenaBox(2.5, 3.6, 12, 20, 1.8, 0, coverMat);
 
@@ -1735,7 +1711,7 @@
           `;
           worldUiLayer.appendChild(hpEl);
 
-          // In PvP: remote human players are always remote-driven; AI bots are simulated by Host and synced to Guests
+          // In PvP: remote human players are remote-driven; AI bots are simulated by Host and synced to Guests
           const isRemoteControlled = !p.isBot || (state.pvpRole === 'guest');
 
           bots.push({
@@ -1759,7 +1735,7 @@
             isSliding: false,
             slideTimer: 0,
             slideDir: new THREE.Vector3(),
-            strafeDir: (p.slotIndex % 2 === 0) ? 1 : -1,
+            strafeDir: ((p.slotIndex || 0) % 2 === 0) ? 1 : -1,
             strafeTimer: 0.7 + Math.random() * 0.8,
             fireTimer: 0.4 + Math.random() * 0.4,
             burstLeft: getBotCombatStats().burstSize,
@@ -1797,6 +1773,7 @@
           id: `ally_${i}`,
           name: `ALLY #${i + 1}`,
           team: 'ally',
+          isBot: true,
           isRemotePlayer: false,
           mesh: meshParts,
           hpEl,
@@ -1842,6 +1819,7 @@
           id: `enemy_${i}`,
           name: `BOT #${i + 1}`,
           team: 'enemy',
+          isBot: true,
           isRemotePlayer: false,
           mesh: meshParts,
           hpEl,
@@ -2252,10 +2230,558 @@
       if (bot.hp <= 0 && state.gameMode === 'pvp' && state.pvpRole === 'host') {
         setTimeout(() => broadcastHostBotsSnapshot(), 0);
       }
-      }
 
       if (bot.hp <= 0) {
-// ... existing code ... -->
+        bot.hp = 0;
+        bot.alive = false;
+        bot.mesh.group.visible = false;
+        if (bot.hpEl) bot.hpEl.style.display = 'none';
+        if (attackerTeam === 'player') {
+          sound.playKill();
+        }
+        updateAliveCountHUD();
+        checkRoundEndCondition();
+      } else {
+        // Keep alert & pick a slide direction with clear space so the bot never gets stuck in a corner
+        const stats = getBotCombatStats();
+        bot.alertTimer = 3.0;
+        bot.reactionTimer = Math.max(bot.reactionTimer, stats.reactionTime);
+        if (!bot.isSliding && bot.grounded && Math.random() < stats.slideChance) {
+          const rightDir = new THREE.Vector3(Math.cos(bot.yaw), 0, -Math.sin(bot.yaw));
+          const eyePos = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.5, bot.pos.z);
+          const canGoRight = hasLineOfSight(eyePos, eyePos.clone().addScaledVector(rightDir, 3.2));
+          const canGoLeft = hasLineOfSight(eyePos, eyePos.clone().addScaledVector(rightDir, -3.2));
+          let chosenSign = Math.random() < 0.5 ? 1 : -1;
+          if (canGoRight && !canGoLeft) chosenSign = 1;
+          else if (canGoLeft && !canGoRight) chosenSign = -1;
+
+          if (canGoRight || canGoLeft) {
+            bot.isSliding = true;
+            bot.slideTimer = 0.36;
+            bot.strafeDir = chosenSign;
+            bot.flankDir = chosenSign;
+            bot.slideDir.copy(rightDir).multiplyScalar(chosenSign).normalize();
+          }
+        }
+      }
+    }
+
+    function damagePlayer(amount) {
+      if (!player.alive || state.phase !== 'playing') return;
+      player.hp -= amount;
+      sound.playDamage();
+
+      const vig = document.getElementById('damage-vignette');
+      vig.style.opacity = '1';
+      setTimeout(() => { vig.style.opacity = '0'; }, 240);
+
+      if (player.hp <= 0) {
+        player.hp = 0;
+        player.alive = false;
+        if (player.isZoomed) toggleZoom(false);
+        viewModelGroup.visible = false;
+        document.getElementById('crosshair-container').classList.add('hidden');
+        document.getElementById('bottom-player-hud').classList.add('opacity-40');
+
+        if (state.gameMode === 'pvp') {
+          notifyPvpDeath();
+        }
+
+        updateHud();
+
+        const aliveAllies = bots.filter(b => b.alive && b.team === 'ally');
+        if (aliveAllies.length > 0) {
+          state.spectateIndex = 0;
+          state.spectateYawOffset = 0;
+          document.getElementById('spectator-banner').classList.remove('hidden');
+          showRoundBanner('ELIMINATED', '아군 봇 3인칭 관전 시점으로 전환됩니다', 'text-sky-300');
+        }
+
+        checkRoundEndCondition();
+      } else {
+        updateHud();
+      }
+    }
+
+    function cycleSpectateTarget() {
+      const aliveAllies = bots.filter(b => b.alive && b.team === 'ally');
+      if (aliveAllies.length === 0) return;
+      state.spectateIndex = (state.spectateIndex + 1) % aliveAllies.length;
+      state.spectateYawOffset = 0;
+      sound.playUiClick();
+    }
+
+    function checkRoundEndCondition() {
+      if (state.phase !== 'playing') return;
+
+      if (state.gameMode === 'pvp') {
+        if (state.pvpRole !== 'host') return;
+        const myTeam = state.pvpParticipants.find(p => p.id === currentUserId)?.team || 'blue';
+        const blueAlive = (myTeam === 'blue' && player.alive ? 1 : 0) +
+          bots.filter(b => b.alive && b.actualTeam === 'blue').length;
+        const redAlive = (myTeam === 'red' && player.alive ? 1 : 0) +
+          bots.filter(b => b.alive && b.actualTeam === 'red').length;
+
+        if (redAlive === 0) {
+          hostTriggerPvpRoundEnd('blue');
+        } else if (blueAlive === 0) {
+          hostTriggerPvpRoundEnd('red');
+        }
+        return;
+      }
+
+      const allyAlive = (player.alive ? 1 : 0) + bots.filter(b => b.alive && b.team === 'ally').length;
+      const enemyAlive = bots.filter(b => b.alive && b.team === 'enemy').length;
+
+      if (enemyAlive === 0) {
+        endRound('ally');
+      } else if (allyAlive === 0) {
+        endRound('enemy');
+      }
+    }
+
+    function endRound(winnerTeam) {
+      if (state.phase !== 'playing') return;
+      state.phase = 'round_end';
+      document.getElementById('spectator-banner').classList.add('hidden');
+      document.getElementById('bottom-player-hud').classList.remove('opacity-40');
+
+      if (winnerTeam === 'ally') {
+        state.playerScore++;
+        showRoundBanner('ROUND WON!', '적 팀 전원을 제압했습니다!', 'text-sky-400');
+        sound.playKill();
+      } else {
+        state.botScore++;
+        showRoundBanner('ROUND LOST', '아군 팀이 전멸했습니다!', 'text-rose-400');
+      }
+      updateHud();
+
+      setTimeout(() => {
+        if (state.playerScore >= state.maxWins || state.botScore >= state.maxWins) {
+          endMatch(state.playerScore >= state.maxWins);
+        } else {
+          state.round++;
+          startRound();
+        }
+      }, 2400);
+    }
+
+    function endMatch(playerWon) {
+      state.phase = 'match_end';
+      exitPointerLockSafe();
+
+      document.getElementById('hud').classList.add('hidden');
+      document.getElementById('crosshair-container').classList.add('hidden');
+      document.getElementById('spectator-banner').classList.add('hidden');
+
+      const menu = document.getElementById('menu-overlay');
+      menu.classList.remove('hidden');
+      document.getElementById('mode-tabs-bar').classList.add('hidden');
+
+      document.getElementById('menu-title').innerHTML = playerWon
+        ? `VICTORY <span class="text-sky-400">${state.playerScore} - ${state.botScore}</span>`
+        : `DEFEAT <span class="text-rose-400">${state.playerScore} - ${state.botScore}</span>`;
+      document.getElementById('menu-subtitle').textContent = playerWon
+        ? '축하합니다! 전장을 완벽하게 지배했습니다.'
+        : '아쉽습니다! 다른 맵이나 무기로 재도전해 보세요.';
+
+      document.getElementById('start-btn').textContent = 'REMATCH (맵 투표부터)';
+      document.getElementById('reset-match-btn').classList.remove('hidden');
+    }
+
+    function startRound() {
+      state.phase = 'playing';
+      state.pvpRoundEnding = false;
+      const mapCfg = MAPS_CATALOG.find(m => m.id === state.selectedMapId) || MAPS_CATALOG[0];
+
+      // Determine Player Spawn based on PvP team or Ally spawn
+      let sp = mapCfg.playerSpawn;
+      let startYaw = 0; // Faces -Z (toward Red/Enemy base)
+      if (state.gameMode === 'pvp') {
+        const myPart = state.pvpParticipants.find(p => p.id === currentUserId);
+        if (myPart) {
+          const spawnList = myPart.team === 'blue' ? mapCfg.allySpawns : mapCfg.enemySpawns;
+          sp = spawnList[(myPart.slotIndex || 0) % spawnList.length];
+          startYaw = myPart.team === 'blue' ? 0 : Math.PI;
+        }
+      }
+
+      player.pos.set(sp.x, 0, sp.z);
+      player.vel.set(0, 0, 0);
+      player.yaw = startYaw;
+      player.pitch = 0;
+      camera.rotation.set(0, startYaw, 0);
+      player.hp = player.maxHp;
+      player.alive = true;
+      player.isSliding = false;
+      player.slideTimer = 0;
+      player.slideCooldown = 0;
+      player.reloading = false;
+      player.fireCooldown = 0.25;
+      state.autoFireHoldTimer = 0;
+
+      if (player.isZoomed) toggleZoom(false);
+      viewModelGroup.visible = true;
+
+      player.weapons.forEach(w => { w.ammo = w.magSize; });
+      updateViewmodelAppearance(player.weapons[player.currentWeaponIdx]);
+
+      enemyProjectiles.forEach(p => scene.remove(p.mesh));
+      enemyProjectiles.length = 0;
+
+      spawnMatchEntities();
+
+      document.getElementById('spectator-banner').classList.add('hidden');
+      document.getElementById('bottom-player-hud').classList.remove('opacity-40');
+      document.getElementById('crosshair-container').classList.remove('hidden');
+
+      updateHud();
+
+      const modeSub = state.gameMode === 'pvp'
+        ? `${state.pvpTeamSize} VS ${state.pvpTeamSize} TEAM DUEL · ${mapCfg.name}`
+        : `${state.botCount} VS ${state.botCount} · ${mapCfg.name}`;
+      showRoundBanner(`ROUND ${state.round}`, modeSub, 'text-cyan-300');
+    }
+
+    // --------------------------------------------------------------------------
+    // 14. PHASE 1 (6-MAP VOTING) & PHASE 2 (1-2-3 WEAPON LOADOUT)
+    // --------------------------------------------------------------------------
+    function clearPhaseTimers() {
+      if (state.voteInterval) {
+        clearInterval(state.voteInterval);
+        state.voteInterval = null;
+      }
+      if (state.loadoutInterval) {
+        clearInterval(state.loadoutInterval);
+        state.loadoutInterval = null;
+      }
+    }
+
+    function openMapVotingPhase() {
+      clearPhaseTimers();
+      exitPointerLockSafe();
+
+      state.phase = 'map_vote';
+      state.playerVoteMapId = 'arena';
+      state.botVotes = {};
+      state.voteTimeLeft = 10;
+
+      const totalBotVoters = state.gameMode === 'bot' ? (state.botCount * 2 - 1) : 0;
+      for (let i = 0; i < totalBotVoters; i++) {
+        const randomMap = MAPS_CATALOG[Math.floor(Math.random() * MAPS_CATALOG.length)];
+        state.botVotes[`bot_${i}`] = randomMap.id;
+      }
+
+      document.getElementById('menu-overlay').classList.add('hidden');
+      document.getElementById('loadout-overlay').classList.add('hidden');
+      document.getElementById('hud').classList.add('hidden');
+      document.getElementById('crosshair-container').classList.add('hidden');
+      document.getElementById('map-vote-overlay').classList.remove('hidden');
+
+      const teamBar = document.getElementById('pvp-team-assignment-bar');
+      if (state.gameMode === 'pvp') {
+        teamBar.classList.remove('hidden');
+        const blues = state.pvpParticipants
+          .filter(p => p.team === 'blue')
+          .map(p => p.isBot ? `${p.nickname} [BOT]` : `${p.nickname}${p.id === currentUserId ? ' (나)' : ''}`);
+        const reds = state.pvpParticipants
+          .filter(p => p.team === 'red')
+          .map(p => p.isBot ? `${p.nickname} [BOT]` : `${p.nickname}${p.id === currentUserId ? ' (나)' : ''}`);
+        document.getElementById('pvp-blue-team-list').textContent = blues.join(', ') || '-';
+        document.getElementById('pvp-red-team-list').textContent = reds.join(', ') || '-';
+        document.getElementById('map-vote-status').textContent = '팀 배정 완료! 원하는 전장 맵을 클릭해 투표하세요.';
+      } else {
+        teamBar.classList.add('hidden');
+        document.getElementById('map-vote-status').textContent = '원하는 맵을 클릭해 투표하세요! 봇들도 함께 투표합니다.';
+      }
+
+      renderMapVoteUI();
+
+      document.getElementById('map-vote-timer').textContent = `${state.voteTimeLeft}s`;
+      state.voteInterval = setInterval(() => {
+        state.voteTimeLeft--;
+        document.getElementById('map-vote-timer').textContent = `${Math.max(0, state.voteTimeLeft)}s`;
+        if (state.voteTimeLeft <= 0) {
+          finalizeMapVote();
+        }
+      }, 1000);
+    }
+
+    function renderMapVoteUI() {
+      const grid = document.getElementById('map-cards-grid');
+      const counts = {};
+      MAPS_CATALOG.forEach(m => { counts[m.id] = 0; });
+
+      if (state.gameMode === 'bot') {
+        counts[state.playerVoteMapId] = (counts[state.playerVoteMapId] || 0) + 1;
+        Object.values(state.botVotes).forEach(mid => {
+          if (counts[mid] !== undefined) counts[mid]++;
+        });
+      } else {
+        state.pvpParticipants.forEach(p => {
+          const vId = (p.id === currentUserId) ? state.playerVoteMapId : (p.voteMapId || 'arena');
+          if (counts[vId] !== undefined) counts[vId]++;
+        });
+      }
+
+      grid.innerHTML = MAPS_CATALOG.map(m => {
+        const isSelected = state.playerVoteMapId === m.id;
+        const voteCount = counts[m.id] || 0;
+        return `
+          <div data-map-id="${m.id}" class="map-vote-card relative rounded-2xl p-4 border-2 transition cursor-pointer overflow-hidden bg-gradient-to-br ${m.previewGradient} ${isSelected ? 'border-sky-400 shadow-lg shadow-sky-500/25 scale-[1.01]' : 'border-white/10 hover:border-white/30'}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] font-bold tracking-widest uppercase px-2.5 py-0.5 rounded-full bg-slate-950/75 text-slate-200 border border-white/10">
+                ${m.tag}
+              </span>
+              <span class="font-display text-sm font-black px-2.5 py-0.5 rounded-full ${voteCount > 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-950/70 text-slate-400'}">
+                ${voteCount} 표
+              </span>
+            </div>
+            <div class="font-display text-2xl font-black text-white tracking-wide mb-1">${m.name}</div>
+            <p class="text-xs text-slate-300 leading-relaxed mb-3">${m.desc}</p>
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span class="${isSelected ? 'text-sky-300' : 'text-slate-400'}">
+                ${isSelected ? '✔ 내 투표 선택됨' : '클릭하여 투표'}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.map-vote-card').forEach(card => {
+        card.addEventListener('click', () => {
+          sound.init();
+          sound.playUiClick();
+          state.playerVoteMapId = card.dataset.mapId;
+          if (state.gameMode === 'pvp') {
+            const me = state.pvpParticipants.find(p => p.id === currentUserId);
+            if (me) me.voteMapId = state.playerVoteMapId;
+            syncPvpVote(state.playerVoteMapId);
+          }
+          renderMapVoteUI();
+        });
+      });
+    }
+
+    function finalizeMapVote() {
+      clearPhaseTimers();
+
+      const counts = {};
+      MAPS_CATALOG.forEach(m => { counts[m.id] = 0; });
+
+      if (state.gameMode === 'bot') {
+        counts[state.playerVoteMapId] = (counts[state.playerVoteMapId] || 0) + 1;
+        Object.values(state.botVotes).forEach(mid => {
+          if (counts[mid] !== undefined) counts[mid]++;
+        });
+      } else {
+        state.pvpParticipants.forEach(p => {
+          const vId = (p.id === currentUserId) ? state.playerVoteMapId : (p.voteMapId || 'arena');
+          if (counts[vId] !== undefined) counts[vId]++;
+        });
+      }
+
+      let maxVotes = -1;
+      let candidates = [];
+      for (const m of MAPS_CATALOG) {
+        const v = counts[m.id] || 0;
+        if (v > maxVotes) {
+          maxVotes = v;
+          candidates = [m.id];
+        } else if (v === maxVotes) {
+          candidates.push(m.id);
+        }
+      }
+
+      if (state.gameMode === 'pvp' && state.pvpRole === 'guest') {
+        if (state.pvpTransportMode === 'firestore' && state.pvpRoomData?.selectedMapId) {
+          state.selectedMapId = state.pvpRoomData.selectedMapId;
+        } else {
+          state.selectedMapId = candidates[Math.floor(Math.random() * candidates.length)] || 'arena';
+        }
+      } else {
+        state.selectedMapId = candidates[Math.floor(Math.random() * candidates.length)] || 'arena';
+        if (state.gameMode === 'pvp' && state.pvpRole === 'host') {
+          syncPvpSelectedMap(state.selectedMapId);
+        }
+      }
+
+      openLoadoutSelectionPhase();
+    }
+
+    function openLoadoutSelectionPhase() {
+      clearPhaseTimers();
+      state.phase = 'loadout';
+      state.activeLoadoutSlot = 0;
+      state.loadoutTimeLeft = 15;
+      state.pvpReady = false;
+      state.pvpParticipants.forEach(p => {
+        p.ready = !!p.isBot;
+      });
+
+      document.getElementById('map-vote-overlay').classList.add('hidden');
+      document.getElementById('loadout-overlay').classList.remove('hidden');
+
+      const mapCfg = MAPS_CATALOG.find(m => m.id === state.selectedMapId) || MAPS_CATALOG[0];
+      document.getElementById('loadout-selected-map-badge').textContent = `SELECTED MAP: ${mapCfg.name}`;
+
+      const pvpBar = document.getElementById('pvp-loadout-ready-bar');
+      const deployBtn = document.getElementById('deploy-match-btn');
+      if (state.gameMode === 'pvp') {
+        pvpBar.classList.remove('hidden');
+        updatePvpReadyLabelsUI();
+        deployBtn.textContent = '준비 완료 (READY) ✔';
+      } else {
+        pvpBar.classList.add('hidden');
+        deployBtn.textContent = '전투 시작 (DEPLOY) ⚔️';
+      }
+
+      renderLoadoutUI();
+
+      document.getElementById('loadout-timer').textContent = `${state.loadoutTimeLeft}s`;
+      state.loadoutInterval = setInterval(() => {
+        state.loadoutTimeLeft--;
+        document.getElementById('loadout-timer').textContent = `${Math.max(0, state.loadoutTimeLeft)}s`;
+        if (state.loadoutTimeLeft <= 0) {
+          startMatchAfterLoadout();
+        }
+      }, 1000);
+    }
+
+    function renderLoadoutUI() {
+      const slotsBar = document.getElementById('loadout-slots-bar');
+      slotsBar.innerHTML = [0, 1, 2].map(slotIdx => {
+        const wId = state.loadoutIds[slotIdx];
+        const w = WEAPON_CATALOG.find(item => item.id === wId) || WEAPON_CATALOG[0];
+        const isActive = state.activeLoadoutSlot === slotIdx;
+        return `
+          <button type="button" data-slot="${slotIdx}" class="loadout-slot-card p-3 sm:p-4 rounded-2xl border-2 text-left transition cursor-pointer ${isActive ? 'bg-sky-500/20 border-sky-400 shadow-lg shadow-sky-500/20' : 'bg-slate-950/80 border-white/10 hover:border-white/30'}">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-black tracking-wider uppercase ${isActive ? 'text-sky-300' : 'text-slate-400'}">
+                SLOT [${slotIdx + 1}]
+              </span>
+              ${isActive ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-400 text-slate-950">선택 중</span>' : ''}
+            </div>
+            <div class="font-display text-xl sm:text-2xl font-black text-white">${w.name}</div>
+            <div class="text-[11px] text-slate-400 font-semibold">${w.category}</div>
+          </button>
+        `;
+      }).join('');
+
+      slotsBar.querySelectorAll('.loadout-slot-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.init();
+          sound.playUiClick();
+          state.activeLoadoutSlot = Number(btn.dataset.slot);
+          renderLoadoutUI();
+        });
+      });
+
+      const arsenalGrid = document.getElementById('weapon-arsenal-grid');
+      arsenalGrid.innerHTML = WEAPON_CATALOG.map(w => {
+        const equippedInSlot = state.loadoutIds.indexOf(w.id);
+        const isCurrentSlotWeapon = state.loadoutIds[state.activeLoadoutSlot] === w.id;
+        return `
+          <div data-wid="${w.id}" class="arsenal-card p-3.5 rounded-2xl border-2 transition cursor-pointer bg-slate-950/85 ${isCurrentSlotWeapon ? 'border-emerald-400 shadow-md shadow-emerald-500/20' : 'border-white/10 hover:border-white/30'}">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${w.badgeClass}">
+                ${w.category}
+              </span>
+              ${equippedInSlot !== -1 ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950">슬롯 [${equippedInSlot + 1}] 장착됨</span>` : ''}
+            </div>
+            <div class="font-display text-2xl font-black text-white">${w.name}</div>
+            <p class="text-xs text-slate-400 mt-0.5 mb-2 line-clamp-2">${w.krDesc}</p>
+            <div class="text-[11px] font-bold text-sky-300 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-white/5">
+              ${w.statText}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      arsenalGrid.querySelectorAll('.arsenal-card').forEach(card => {
+        card.addEventListener('click', () => {
+          sound.init();
+          sound.playUiClick();
+          const chosenId = card.dataset.wid;
+          state.loadoutIds[state.activeLoadoutSlot] = chosenId;
+          state.activeLoadoutSlot = (state.activeLoadoutSlot + 1) % 3;
+          renderLoadoutUI();
+        });
+      });
+    }
+
+    function startMatchAfterLoadout() {
+      clearPhaseTimers();
+      buildPlayerWeaponsFromLoadout();
+      player.currentWeaponIdx = 0;
+
+      buildArena(state.selectedMapId);
+
+      state.round = 1;
+      state.playerScore = 0;
+      state.botScore = 0;
+
+      document.getElementById('loadout-overlay').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      document.getElementById('crosshair-container').classList.remove('hidden');
+
+      startRound();
+      requestPointerLockSafe();
+    }
+
+    // --------------------------------------------------------------------------
+    // 15. BOT AI & PROJECTILE UPDATE LOOP
+    // --------------------------------------------------------------------------
+    function updateBots(dt) {
+      if (state.phase !== 'playing') return;
+      const stats = getBotCombatStats();
+
+      for (const bot of bots) {
+        if (!bot.alive) continue;
+        if (bot.isRemotePlayer) {
+          bot.mesh.group.position.copy(bot.pos);
+          bot.mesh.group.rotation.y = bot.yaw;
+          continue;
+        }
+
+        const botEye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.65, bot.pos.z);
+
+        // Find nearest opposing target
+        let bestTargetPos = null;
+        let bestTargetVel = new THREE.Vector3();
+        let bestDist = Infinity;
+        let canSee = false;
+
+        if (bot.team === 'enemy' && player.alive) {
+          const pHead = new THREE.Vector3(player.pos.x, player.pos.y + 1.45, player.pos.z);
+          const dist = botEye.distanceTo(pHead);
+          const los = hasLineOfSight(botEye, pHead);
+          if (los || dist < bestDist) {
+            bestTargetPos = pHead;
+            bestTargetVel.copy(player.vel);
+            bestDist = dist;
+            canSee = los;
+          }
+        }
+
+        for (const other of bots) {
+          if (!other.alive || other.team === bot.team) continue;
+          const oHead = new THREE.Vector3(other.pos.x, other.pos.y + 1.45, other.pos.z);
+          const dist = botEye.distanceTo(oHead);
+          const los = hasLineOfSight(botEye, oHead);
+          if ((los && !canSee) || (los === canSee && dist < bestDist)) {
+            bestTargetPos = oHead;
+            bestTargetVel.copy(other.vel);
+            bestDist = dist;
+            canSee = los;
+          }
+        }
+
+        if (!bestTargetPos) continue;
+
+        const travelTime = bestDist / stats.projectileSpeed;
+        const predictedTarget = bestTargetPos.clone().addScaledVector(bestTargetVel, travelTime * stats.leadFactor);
+
         const toTarget = predictedTarget.clone().sub(botEye);
         const desiredYaw = Math.atan2(toTarget.x, toTarget.z);
         bot.yaw = desiredYaw;
@@ -2416,6 +2942,14 @@
                   vz: Number(projVel.z.toFixed(2))
                 });
               }
+
+              bot.burstLeft--;
+              if (bot.burstLeft <= 0) {
+                bot.burstLeft = stats.burstSize;
+                bot.fireTimer = 0.65 * stats.fireIntervalMult;
+              } else {
+                bot.fireTimer = 0.16 * stats.fireIntervalMult;
+              }
             }
           }
         } else if (bot.alertTimer <= 0) {
@@ -2423,7 +2957,547 @@
         }
       }
     }
-// ... existing code ... -->
+
+    function updateBotWorldLabels() {
+      for (const bot of bots) {
+        if (!bot.hpEl) continue;
+        if (!bot.alive || state.phase !== 'playing') {
+          bot.hpEl.style.display = 'none';
+          continue;
+        }
+        const headWorld = new THREE.Vector3(bot.pos.x, bot.pos.y + 2.75, bot.pos.z);
+        const projected = headWorld.project(camera);
+        if (projected.z > 1) {
+          bot.hpEl.style.display = 'none';
+          continue;
+        }
+        const sx = (projected.x * 0.5 + 0.5) * window.innerWidth;
+        const sy = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+        bot.hpEl.style.display = 'flex';
+        bot.hpEl.style.left = `${sx}px`;
+        bot.hpEl.style.top = `${sy}px`;
+        if (bot.hpFillEl) {
+          bot.hpFillEl.style.width = `${Math.max(0, (bot.hp / bot.maxHp) * 100)}%`;
+        }
+      }
+    }
+
+    function updateProjectilesAndTracers(dt) {
+      // Update Bullet Tracers
+      for (let i = tracers.length - 1; i >= 0; i--) {
+        const t = tracers[i];
+        t.life -= dt;
+        if (t.life <= 0) {
+          scene.remove(t.mesh);
+          tracers.splice(i, 1);
+        } else {
+          t.mesh.material.opacity = (t.life / t.maxLife) * 0.9;
+        }
+      }
+
+      // Update Bot Projectiles
+      for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+        const p = enemyProjectiles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          enemyProjectiles.splice(i, 1);
+          continue;
+        }
+
+        const nextPos = p.pos.clone().addScaledVector(p.vel, dt);
+
+        // Wall hit check
+        if (!hasLineOfSight(p.pos, nextPos)) {
+          scene.remove(p.mesh);
+          enemyProjectiles.splice(i, 1);
+          continue;
+        }
+
+        let hitSomething = false;
+
+        // Hit local Player
+        if (p.team === 'enemy' && player.alive && p.damage > 0) {
+          const pCenter = new THREE.Vector3(player.pos.x, player.pos.y + 1.15, player.pos.z);
+          if (nextPos.distanceTo(pCenter) < 0.78) {
+            damagePlayer(p.damage);
+            hitSomething = true;
+          }
+        }
+
+        // Hit Bots or Remote Players
+        if (!hitSomething) {
+          for (const target of bots) {
+            if (!target.alive || target.team === p.team) continue;
+            const bCenter = new THREE.Vector3(target.pos.x, target.pos.y + 1.25, target.pos.z);
+            if (nextPos.distanceTo(bCenter) < 0.85) {
+              if (p.damage > 0) {
+                damageBot(target, p.damage, false, p.team);
+              }
+              hitSomething = true;
+              break;
+            }
+          }
+        }
+
+        if (hitSomething) {
+          scene.remove(p.mesh);
+          enemyProjectiles.splice(i, 1);
+        } else {
+          p.pos.copy(nextPos);
+          p.mesh.position.copy(p.pos);
+        }
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 16. PVP MULTIPLAYER LOBBY, 3-MIN COUNTDOWN, TEAM ASSIGNMENT & SYNC
+    // --------------------------------------------------------------------------
+    function showPvpMessage(text, isError = false) {
+      const box = document.getElementById('pvp-message-box');
+      if (!box) return;
+      box.textContent = text;
+      box.classList.remove('hidden');
+      box.className = isError
+        ? 'text-xs font-bold px-3.5 py-2.5 rounded-xl border text-center bg-rose-500/20 border-rose-400/50 text-rose-200'
+        : 'text-xs font-bold px-3.5 py-2.5 rounded-xl border text-center bg-sky-500/20 border-sky-400/50 text-sky-200';
+    }
+
+    function getSanitizedNickname() {
+      const input = document.getElementById('pvp-nickname-input');
+      const val = input ? (input.value || '').trim() : '';
+      state.playerNickname = val || ('Player_' + currentUserId.slice(0, 4).toUpperCase());
+      return state.playerNickname;
+    }
+
+    function sendP2pPacket(payload, specificConn = null) {
+      const packet = {
+        ...payload,
+        senderId: currentUserId,
+        msgId: currentUserId + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)
+      };
+
+      if (specificConn && specificConn.open) {
+        try { specificConn.send(packet); } catch (e) {}
+        return;
+      }
+
+      if (state.pvpConn && state.pvpConn.open) {
+        try { state.pvpConn.send(packet); } catch (e) {}
+      }
+
+      if (state.pvpHostConnections) {
+        Object.values(state.pvpHostConnections).forEach(conn => {
+          if (conn && conn.open) {
+            try { conn.send(packet); } catch (e) {}
+          }
+        });
+      }
+
+      if (state.pvpChannel) {
+        try { state.pvpChannel.postMessage(packet); } catch (e) {}
+      }
+    }
+
+    function formatCountdownMMSS(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function assignParticipantTeam(participantId, targetTeam) {
+      if (state.pvpRole !== 'host' || state.phase !== 'menu') return;
+      const target = state.pvpParticipants.find(p => p.id === participantId);
+      if (!target || target.team === targetTeam) return;
+
+      const targetTeamMembers = state.pvpParticipants.filter(p => p.team === targetTeam);
+      if (targetTeamMembers.length >= state.pvpTeamSize) {
+        showPvpMessage(`${targetTeam === 'blue' ? '블루' : '레드'} 팀 정원(${state.pvpTeamSize}명)이 가득 찼습니다.`, true);
+        return;
+      }
+
+      document.getElementById('pvp-message-box').classList.add('hidden');
+      target.team = targetTeam;
+
+      // Re-index slots cleanly per team
+      let bIdx = 0;
+      let rIdx = 0;
+      state.pvpParticipants.forEach(p => {
+        if (p.team === 'blue') p.slotIndex = bIdx++;
+        else p.slotIndex = rIdx++;
+      });
+
+      renderPvpLobbyRoster();
+      sendP2pPacket({
+        type: 'lobby_sync',
+        teamSize: state.pvpTeamSize,
+        waitSecondsLeft: state.pvpWaitSecondsLeft,
+        participants: state.pvpParticipants
+      });
+    }
+
+    function renderPvpLobbyRoster() {
+      const rosterEl = document.getElementById('pvp-lobby-roster');
+      const countEl = document.getElementById('pvp-slot-count-label');
+      const badgeEl = document.getElementById('pvp-lobby-mode-badge');
+      const timerEl = document.getElementById('pvp-wait-timer');
+      const forceBtn = document.getElementById('force-start-pvp-btn');
+      const guideEl = document.getElementById('pvp-roster-guide-label');
+
+      const maxSlots = state.pvpTeamSize * 2;
+      if (badgeEl) badgeEl.textContent = `${state.pvpTeamSize} VS ${state.pvpTeamSize} 대기실 · PIN 코드`;
+      if (countEl) countEl.textContent = `${state.pvpParticipants.length} / ${maxSlots}명`;
+      if (timerEl) timerEl.textContent = formatCountdownMMSS(state.pvpWaitSecondsLeft);
+
+      if (guideEl) {
+        guideEl.textContent = state.pvpRole === 'host'
+          ? '팀 편성 명단 (방장이 블루/레드 팀을 배정합니다)'
+          : '팀 편성 명단 (방장이 팀을 배정하고 있습니다)';
+      }
+
+      if (forceBtn) {
+        if (state.pvpRole === 'host') forceBtn.classList.remove('hidden');
+        else forceBtn.classList.add('hidden');
+      }
+
+      if (!rosterEl) return;
+      const blueList = state.pvpParticipants.filter(p => p.team === 'blue');
+      const redList = state.pvpParticipants.filter(p => p.team === 'red');
+
+      const renderMemberRow = (p) => {
+        const isMe = p.id === currentUserId;
+        const moveBtn = (state.pvpRole === 'host')
+          ? (p.team === 'blue'
+              ? `<button type="button" data-move-id="${p.id}" data-target-team="red" class="team-move-btn text-[10px] font-bold bg-rose-500/30 hover:bg-rose-500/50 text-rose-200 border border-rose-400/40 px-2 py-0.5 rounded-lg cursor-pointer">레드팀 →</button>`
+              : `<button type="button" data-move-id="${p.id}" data-target-team="blue" class="team-move-btn text-[10px] font-bold bg-sky-500/30 hover:bg-sky-500/50 text-sky-200 border border-sky-400/40 px-2 py-0.5 rounded-lg cursor-pointer">← 블루팀</button>`)
+          : '';
+        return `
+          <div class="flex items-center justify-between gap-1.5 bg-slate-900/90 border border-white/10 px-2.5 py-1.5 rounded-xl">
+            <span class="font-bold text-white truncate">${p.nickname}${isMe ? ' <span class="text-amber-300">(나)</span>' : ''}</span>
+            ${moveBtn}
+          </div>
+        `;
+      };
+
+      rosterEl.innerHTML = `
+        <div class="bg-sky-500/10 border border-sky-400/35 rounded-xl p-2.5 space-y-1.5">
+          <div class="font-display font-bold text-sky-300 text-xs flex justify-between">
+            <span>🔵 BLUE TEAM</span>
+            <span>${blueList.length} / ${state.pvpTeamSize}</span>
+          </div>
+          ${blueList.length > 0 ? blueList.map(renderMemberRow).join('') : '<div class="text-slate-500 text-[11px] py-1">빈 슬롯 (봇 충원 예정)</div>'}
+        </div>
+        <div class="bg-rose-500/10 border border-rose-400/35 rounded-xl p-2.5 space-y-1.5">
+          <div class="font-display font-bold text-rose-300 text-xs flex justify-between">
+            <span>🔴 RED TEAM</span>
+            <span>${redList.length} / ${state.pvpTeamSize}</span>
+          </div>
+          ${redList.length > 0 ? redList.map(renderMemberRow).join('') : '<div class="text-slate-500 text-[11px] py-1">빈 슬롯 (봇 충원 예정)</div>'}
+        </div>
+      `;
+
+      rosterEl.querySelectorAll('.team-move-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.init();
+          sound.playUiClick();
+          assignParticipantTeam(btn.dataset.moveId, btn.dataset.targetTeam);
+        });
+      });
+    }
+
+    function hostFinalizeTeamsAndStartVote() {
+      if (state.pvpRole !== 'host' || state.phase !== 'menu') return;
+      if (state.pvpWaitInterval) {
+        clearInterval(state.pvpWaitInterval);
+        state.pvpWaitInterval = null;
+      }
+
+      // Fill remaining empty slots up to pvpTeamSize per team with AI bots
+      let botCounter = 1;
+      while (state.pvpParticipants.filter(p => p.team === 'blue').length < state.pvpTeamSize) {
+        state.pvpParticipants.push({
+          id: `pvp_bot_blue_${botCounter}_${Date.now()}`,
+          nickname: `AI_BLUE_${botCounter}`,
+          isBot: true,
+          team: 'blue',
+          slotIndex: state.pvpParticipants.filter(p => p.team === 'blue').length,
+          voteMapId: MAPS_CATALOG[Math.floor(Math.random() * MAPS_CATALOG.length)].id,
+          ready: true
+        });
+        botCounter++;
+      }
+
+      while (state.pvpParticipants.filter(p => p.team === 'red').length < state.pvpTeamSize) {
+        state.pvpParticipants.push({
+          id: `pvp_bot_red_${botCounter}_${Date.now()}`,
+          nickname: `AI_RED_${botCounter}`,
+          isBot: true,
+          team: 'red',
+          slotIndex: state.pvpParticipants.filter(p => p.team === 'red').length,
+          voteMapId: MAPS_CATALOG[Math.floor(Math.random() * MAPS_CATALOG.length)].id,
+          ready: true
+        });
+        botCounter++;
+      }
+
+      // Normalize slotIndex per team
+      let bIdx = 0;
+      let rIdx = 0;
+      state.pvpParticipants.forEach(p => {
+        if (p.team === 'blue') p.slotIndex = bIdx++;
+        else p.slotIndex = rIdx++;
+      });
+
+      sendP2pPacket({
+        type: 'teams_assigned_start_vote',
+        teamSize: state.pvpTeamSize,
+        participants: state.pvpParticipants
+      });
+
+      openMapVotingPhase();
+    }
+
+    function startHostWaitCountdown() {
+      if (state.pvpWaitInterval) clearInterval(state.pvpWaitInterval);
+      state.pvpWaitSecondsLeft = 180; // 3 minutes = 180 seconds
+      renderPvpLobbyRoster();
+
+      state.pvpWaitInterval = setInterval(() => {
+        if (state.phase !== 'menu' || state.pvpRole !== 'host') {
+          clearInterval(state.pvpWaitInterval);
+          state.pvpWaitInterval = null;
+          return;
+        }
+
+        state.pvpWaitSecondsLeft--;
+        renderPvpLobbyRoster();
+
+        sendP2pPacket({
+          type: 'lobby_sync',
+          teamSize: state.pvpTeamSize,
+          waitSecondsLeft: state.pvpWaitSecondsLeft,
+          participants: state.pvpParticipants
+        });
+
+        if (state.pvpWaitSecondsLeft <= 0) {
+          hostFinalizeTeamsAndStartVote();
+        }
+      }, 1000);
+    }
+
+    function updatePvpReadyLabelsUI() {
+      const hLabel = document.getElementById('pvp-host-ready-label');
+      const gLabel = document.getElementById('pvp-guest-ready-label');
+      const humans = state.pvpParticipants.filter(p => !p.isBot);
+      const readyCount = humans.filter(p => p.ready).length;
+      if (hLabel) {
+        hLabel.textContent = `플레이어 준비: ${readyCount} / ${humans.length}명`;
+        hLabel.className = readyCount === humans.length ? 'text-emerald-400' : 'text-amber-300';
+      }
+      if (gLabel) {
+        gLabel.textContent = state.pvpReady ? '내 상태: 준비 완료 ✔' : '내 상태: 무기 선택 중...';
+        gLabel.className = state.pvpReady ? 'text-emerald-400' : 'text-slate-400';
+      }
+    }
+
+    function handleIncomingP2pPacket(msg, sourceConn = null) {
+      if (!msg || msg.senderId === currentUserId) return;
+      if (msg.msgId && state.pvpSeenPackets.has(msg.msgId)) return;
+      if (msg.msgId) {
+        state.pvpSeenPackets.add(msg.msgId);
+        if (state.pvpSeenPackets.size > 250) {
+          const it = state.pvpSeenPackets.keys();
+          state.pvpSeenPackets.delete(it.next().value);
+        }
+      }
+
+      // Host receives Join Request from Guest
+      if (msg.type === 'join_request' && state.pvpRole === 'host' && state.phase === 'menu') {
+        const maxSlots = state.pvpTeamSize * 2;
+        if (sourceConn) {
+          state.pvpHostConnections[msg.playerId] = sourceConn;
+        }
+        const existing = state.pvpParticipants.find(p => p.id === msg.playerId);
+        if (!existing) {
+          if (state.pvpParticipants.length >= maxSlots) {
+            sendP2pPacket({ type: 'join_rejected', targetId: msg.playerId, reason: '이미 방 인원이 가득 찼습니다.' }, sourceConn);
+            return;
+          }
+          const blueCount = state.pvpParticipants.filter(p => p.team === 'blue').length;
+          const redCount = state.pvpParticipants.filter(p => p.team === 'red').length;
+          const initialTeam = (redCount <= blueCount && redCount < state.pvpTeamSize) ? 'red' : 'blue';
+          const initialSlot = initialTeam === 'blue' ? blueCount : redCount;
+
+          state.pvpParticipants.push({
+            id: msg.playerId,
+            nickname: msg.nickname || 'Guest',
+            isBot: false,
+            team: initialTeam,
+            slotIndex: initialSlot,
+            voteMapId: 'arena',
+            ready: false
+          });
+        }
+
+        renderPvpLobbyRoster();
+
+        // Keep Host & Guests in the waiting room until 3-min timer ends or Host clicks '대기 건너뛰기'
+        sendP2pPacket({
+          type: 'lobby_sync',
+          teamSize: state.pvpTeamSize,
+          waitSecondsLeft: state.pvpWaitSecondsLeft,
+          participants: state.pvpParticipants
+        });
+        return;
+      }
+
+      // Guest is rejected
+      if (msg.type === 'join_rejected' && msg.targetId === currentUserId && state.phase === 'menu') {
+        leavePvpRoom();
+        showPvpMessage(msg.reason || '방 입장에 거절당했습니다.', true);
+        return;
+      }
+
+      // Guest receives Lobby Sync from Host
+      if (msg.type === 'lobby_sync' && state.pvpRole === 'guest' && state.phase === 'menu') {
+        state.pvpTeamSize = msg.teamSize || 1;
+        state.pvpWaitSecondsLeft = msg.waitSecondsLeft || 0;
+        state.pvpParticipants = msg.participants || [];
+        renderPvpLobbyRoster();
+        return;
+      }
+
+      // Host finalizes teams and starts voting
+      if (msg.type === 'teams_assigned_start_vote' && state.pvpRole === 'guest' && state.phase === 'menu') {
+        state.pvpTeamSize = msg.teamSize || 1;
+        state.pvpParticipants = msg.participants || [];
+        openMapVotingPhase();
+        return;
+      }
+
+      if (msg.type === 'vote') {
+        const p = state.pvpParticipants.find(x => x.id === msg.playerId);
+        if (p) p.voteMapId = msg.mapId;
+        if (state.phase === 'map_vote') renderMapVoteUI();
+        return;
+      }
+
+      if (msg.type === 'map_selected' && state.pvpRole === 'guest' && state.phase === 'map_vote') {
+        state.selectedMapId = msg.selectedMapId || 'arena';
+        openLoadoutSelectionPhase();
+        return;
+      }
+
+      if (msg.type === 'ready') {
+        const p = state.pvpParticipants.find(x => x.id === msg.playerId);
+        if (p) p.ready = !!msg.ready;
+        if (state.phase === 'loadout') {
+          updatePvpReadyLabelsUI();
+          const allReady = state.pvpParticipants.every(x => x.isBot || x.ready);
+          if (allReady) {
+            if (state.pvpRole === 'host') {
+              sendP2pPacket({ type: 'start_match_now' });
+            }
+            startMatchAfterLoadout();
+          }
+        }
+        return;
+      }
+
+      if (msg.type === 'start_match_now' && state.pvpRole === 'guest' && state.phase === 'loadout') {
+        startMatchAfterLoadout();
+        return;
+      }
+
+      if (state.phase === 'playing' || state.phase === 'round_end') {
+        if (msg.type === 'round_end_sync' && state.pvpRole === 'guest' && !state.pvpRoundEnding) {
+          state.pvpRoundEnding = true;
+          const myTeam = state.pvpParticipants.find(p => p.id === currentUserId)?.team || 'blue';
+          endRound(msg.winnerActualTeam === myTeam ? 'ally' : 'enemy');
+          return;
+        }
+
+        const oppBot = bots.find(b => b.participantId === msg.playerId);
+
+        if (msg.type === 'state' && msg.round === state.round && oppBot) {
+          oppBot.vel.set(msg.x - oppBot.pos.x, 0, msg.z - oppBot.pos.z).multiplyScalar(15);
+          oppBot.pos.set(msg.x, msg.y, msg.z);
+          oppBot.yaw = msg.yaw;
+          oppBot.hp = msg.hp;
+          if (msg.alive && !oppBot.alive) {
+            oppBot.alive = true;
+            oppBot.mesh.group.visible = true;
+          }
+        } else if (msg.type === 'shoot' && msg.round === state.round && oppBot) {
+          const startPt = new THREE.Vector3(oppBot.pos.x, oppBot.pos.y + 1.5, oppBot.pos.z);
+          const dir = new THREE.Vector3(Math.sin(oppBot.yaw), 0, Math.cos(oppBot.yaw));
+          spawnTracer(startPt, startPt.clone().addScaledVector(dir, 32), msg.color || 0xf43f5e, 0.04);
+        } else if (msg.type === 'bot_shoot' && msg.round === state.round && state.pvpRole === 'guest') {
+          const myTeam = state.pvpParticipants.find(p => p.id === currentUserId)?.team || 'blue';
+          const localBotTeam = (msg.actualTeam === myTeam) ? 'ally' : 'enemy';
+          const projColor = localBotTeam === 'ally' ? 0x38bdf8 : 0xf43f5e;
+          const projGeo = new THREE.SphereGeometry(0.11, 8, 8);
+          const projMat = new THREE.MeshBasicMaterial({ color: projColor });
+          const projMesh = new THREE.Mesh(projGeo, projMat);
+          const startPos = new THREE.Vector3(msg.ox, msg.oy, msg.oz);
+          projMesh.position.copy(startPos);
+          scene.add(projMesh);
+
+          enemyProjectiles.push({
+            mesh: projMesh,
+            pos: startPos,
+            vel: new THREE.Vector3(msg.vx, msg.vy, msg.vz),
+            damage: 0,
+            team: localBotTeam,
+            life: 2.2
+          });
+        } else if (msg.type === 'hit' && msg.round === state.round && msg.targetId === currentUserId) {
+          if (msg.dmg > 0) damagePlayer(msg.dmg);
+        } else if (msg.type === 'bot_hit' && msg.round === state.round && state.pvpRole === 'host') {
+          const targetBot = bots.find(b => b.participantId === msg.targetId && b.isBot);
+          if (targetBot && targetBot.alive) {
+            damageBot(targetBot, msg.dmg, msg.isHead, 'player');
+            broadcastHostBotsSnapshot();
+          }
+        } else if (msg.type === 'host_bots_sync' && msg.round === state.round && state.pvpRole === 'guest') {
+          if (msg.botStates) {
+            msg.botStates.forEach(bs => {
+              const b = bots.find(x => x.participantId === bs.id);
+              if (b) {
+                b.pos.set(bs.x, bs.y, bs.z);
+                b.yaw = bs.yaw;
+                b.hp = bs.hp;
+                if (!bs.alive && b.alive) {
+                  b.alive = false;
+                  b.mesh.group.visible = false;
+                  if (b.hpEl) b.hpEl.style.display = 'none';
+                  updateAliveCountHUD();
+                }
+              }
+            });
+          }
+        } else if (msg.type === 'death' && msg.round === state.round && oppBot) {
+          if (oppBot.alive) {
+            oppBot.alive = false;
+            oppBot.mesh.group.visible = false;
+            if (oppBot.hpEl) oppBot.hpEl.style.display = 'none';
+            sound.playKill();
+            updateAliveCountHUD();
+            checkRoundEndCondition();
+          }
+        }
+      }
+    }
+
+    function hostTriggerPvpRoundEnd(winnerActualTeam) {
+      if (state.pvpRoundEnding || state.pvpRole !== 'host') return;
+      state.pvpRoundEnding = true;
+      sendP2pPacket({ type: 'round_end_sync', winnerActualTeam });
+      const myTeam = state.pvpParticipants.find(p => p.id === currentUserId)?.team || 'blue';
+      endRound(winnerActualTeam === myTeam ? 'ally' : 'enemy');
+    }
+
     function broadcastHostBotsSnapshot() {
       if (state.pvpRole !== 'host' || state.phase !== 'playing') return;
       const botStates = bots.filter(b => b.isBot).map(b => ({
@@ -2437,4 +3511,850 @@
       }));
       sendP2pPacket({ type: 'host_bots_sync', round: state.round, botStates });
     }
-// ... existing code ... -->
+
+    function setupP2pChannelsForHost(pin) {
+      if (typeof BroadcastChannel !== 'undefined') {
+        state.pvpChannel = new BroadcastChannel('rivals_pvp_' + pin);
+        state.pvpChannel.onmessage = (ev) => handleIncomingP2pPacket(ev.data);
+      }
+
+      if (typeof Peer !== 'undefined') {
+        try {
+          const peer = new Peer('rivals-pvp-' + pin);
+          state.pvpPeer = peer;
+
+          peer.on('open', () => {
+            const subEl = document.getElementById('pvp-waiting-sub');
+            if (subEl) {
+              subEl.textContent = '🟢 방 활성화 완료! 플레이어들이 PIN을 입력해 입장할 수 있습니다 (3분 대기 후 봇 자동 충원)';
+            }
+          });
+
+          peer.on('connection', (conn) => {
+            conn.on('data', (data) => handleIncomingP2pPacket(data, conn));
+          });
+        } catch (e) {}
+      }
+    }
+
+    function connectP2pAsGuest(pin, nickname) {
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (ok, errMsg = '') => {
+          if (settled) return;
+          settled = true;
+          resolve({ ok, errMsg });
+        };
+
+        if (typeof BroadcastChannel !== 'undefined') {
+          state.pvpChannel = new BroadcastChannel('rivals_pvp_' + pin);
+          state.pvpChannel.onmessage = (ev) => {
+            if (ev.data && ev.data.type === 'lobby_sync') {
+              finish(true);
+            }
+            handleIncomingP2pPacket(ev.data);
+          };
+          sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname });
+        }
+
+        if (typeof Peer !== 'undefined') {
+          try {
+            const peer = new Peer();
+            state.pvpPeer = peer;
+
+            peer.on('open', () => {
+              const conn = peer.connect('rivals-pvp-' + pin, { reliable: true });
+              state.pvpConn = conn;
+              conn.on('open', () => {
+                sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname });
+                setTimeout(() => finish(true), 450);
+              });
+              conn.on('data', (data) => handleIncomingP2pPacket(data));
+              conn.on('error', () => {
+                finish(false, '방에 연결할 수 없습니다. PIN을 확인해주세요.');
+              });
+            });
+
+            peer.on('error', (err) => {
+              if (err && err.type === 'peer-unavailable') {
+                finish(false, '존재하지 않는 PIN입니다. 방장이 먼저 방을 만들었는지 확인해주세요.');
+              } else {
+                finish(false, '상대방 방에 연결하지 못했습니다.');
+              }
+            });
+          } catch (e) {
+            finish(false, 'P2P 연결 초기화에 실패했습니다.');
+          }
+        }
+
+        setTimeout(() => {
+          finish(false, '방 응답 시간이 초과되었습니다. PIN을 다시 확인해주세요.');
+        }, 5500);
+      });
+    }
+
+    async function createPvpRoom() {
+      sound.init();
+      sound.playUiClick();
+
+      const input = document.getElementById('host-pin-input');
+      const pin = (input.value || '').trim();
+      if (!/^\d{6}$/.test(pin)) {
+        showPvpMessage('6자리 숫자로 된 PIN 번호를 정확히 설정해주세요.', true);
+        return;
+      }
+
+      const nickname = getSanitizedNickname();
+      state.roomCode = pin;
+      state.pvpRole = 'host';
+      state.pvpSeenPackets.clear();
+      state.pvpHostConnections = {};
+
+      state.pvpParticipants = [{
+        id: currentUserId,
+        nickname,
+        isBot: false,
+        team: 'blue',
+        slotIndex: 0,
+        voteMapId: 'arena',
+        ready: false
+      }];
+
+      document.getElementById('pvp-entry-controls').classList.add('hidden');
+      document.getElementById('pvp-waiting-box').classList.remove('hidden');
+      document.getElementById('created-room-code').textContent = pin;
+      document.getElementById('pvp-message-box').classList.add('hidden');
+
+      setupP2pChannelsForHost(pin);
+      startHostWaitCountdown();
+    }
+
+    async function joinPvpRoom() {
+      sound.init();
+      sound.playUiClick();
+
+      const input = document.getElementById('join-room-input');
+      const pin = (input.value || '').trim();
+      if (!/^\d{6}$/.test(pin)) {
+        showPvpMessage('입장할 방의 6자리 숫자 PIN을 정확히 입력해주세요.', true);
+        return;
+      }
+
+      const nickname = getSanitizedNickname();
+      state.roomCode = pin;
+      state.pvpRole = 'guest';
+      state.pvpSeenPackets.clear();
+
+      showPvpMessage(`[PIN: ${pin}] 방에 접속 중...`);
+
+      const res = await connectP2pAsGuest(pin, nickname);
+      if (res.ok) {
+        document.getElementById('pvp-message-box').classList.add('hidden');
+        document.getElementById('pvp-entry-controls').classList.add('hidden');
+        document.getElementById('pvp-waiting-box').classList.remove('hidden');
+        document.getElementById('created-room-code').textContent = pin;
+        document.getElementById('pvp-waiting-sub').textContent = '⏳ 방장이 팀을 편성하고 있습니다. 3분 대기 종료 또는 방장 시작 시 전장에 투입됩니다!';
+        renderPvpLobbyRoster();
+      } else {
+        leavePvpRoom();
+        showPvpMessage(res.errMsg || '방 입장에 실패했습니다.', true);
+      }
+    }
+
+    function leavePvpRoom() {
+      if (state.pvpWaitInterval) {
+        clearInterval(state.pvpWaitInterval);
+        state.pvpWaitInterval = null;
+      }
+      if (state.pvpUnsubscribe) {
+        state.pvpUnsubscribe();
+        state.pvpUnsubscribe = null;
+      }
+      if (state.pvpConn) {
+        try { state.pvpConn.close(); } catch (e) {}
+        state.pvpConn = null;
+      }
+      if (state.pvpHostConnections) {
+        Object.values(state.pvpHostConnections).forEach(c => {
+          try { c.close(); } catch (e) {}
+        });
+        state.pvpHostConnections = {};
+      }
+      if (state.pvpPeer) {
+        try { state.pvpPeer.destroy(); } catch (e) {}
+        state.pvpPeer = null;
+      }
+      if (state.pvpChannel) {
+        try { state.pvpChannel.close(); } catch (e) {}
+        state.pvpChannel = null;
+      }
+      state.roomCode = null;
+      state.pvpRole = null;
+      state.pvpParticipants = [];
+
+      document.getElementById('pvp-waiting-box').classList.add('hidden');
+      document.getElementById('pvp-entry-controls').classList.remove('hidden');
+      document.getElementById('pvp-message-box').classList.add('hidden');
+    }
+
+    function syncPvpVote(mapId) {
+      sendP2pPacket({ type: 'vote', playerId: currentUserId, mapId });
+    }
+
+    function syncPvpSelectedMap(mapId) {
+      sendP2pPacket({ type: 'map_selected', selectedMapId: mapId });
+    }
+
+    function togglePvpLoadoutReady() {
+      state.pvpReady = !state.pvpReady;
+      const me = state.pvpParticipants.find(p => p.id === currentUserId);
+      if (me) me.ready = state.pvpReady;
+      updatePvpReadyLabelsUI();
+
+      const btn = document.getElementById('deploy-match-btn');
+      btn.textContent = state.pvpReady ? '준비 취소 (WAITING...)' : '준비 완료 (READY) ✔';
+
+      sendP2pPacket({ type: 'ready', playerId: currentUserId, ready: state.pvpReady });
+
+      const allReady = state.pvpParticipants.every(x => x.isBot || x.ready);
+      if (allReady) {
+        if (state.pvpRole === 'host') {
+          sendP2pPacket({ type: 'start_match_now' });
+        }
+        startMatchAfterLoadout();
+      }
+    }
+
+    function notifyPvpShoot(colorHex) {
+      sendP2pPacket({ type: 'shoot', round: state.round, playerId: currentUserId, color: colorHex });
+    }
+
+    function sendPvpHit(targetId, dmg, isHead) {
+      sendP2pPacket({ type: 'hit', round: state.round, targetId, dmg, isHead });
+    }
+
+    function sendPvpBotHit(targetId, dmg, isHead) {
+      sendP2pPacket({ type: 'bot_hit', round: state.round, targetId, dmg, isHead });
+    }
+
+    function notifyPvpDeath() {
+      sendP2pPacket({ type: 'death', round: state.round, playerId: currentUserId });
+    }
+
+    function updatePvpStateSync(dt) {
+      if (state.gameMode !== 'pvp' || state.phase !== 'playing') return;
+      state.pvpSyncTimer += dt;
+      if (state.pvpSyncTimer < 0.045) return;
+      state.pvpSyncTimer = 0;
+
+      const x = Number(player.pos.x.toFixed(2));
+      const y = Number(player.pos.y.toFixed(2));
+      const z = Number(player.pos.z.toFixed(2));
+      const yaw = Number((player.yaw + Math.PI).toFixed(3));
+      const hp = Math.max(0, Math.round(player.hp));
+
+      sendP2pPacket({
+        type: 'state',
+        round: state.round,
+        playerId: currentUserId,
+        x, y, z, yaw, hp,
+        alive: player.alive
+      });
+
+      if (state.pvpRole === 'host') {
+        broadcastHostBotsSnapshot();
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 17. INPUT, POINTER LOCK & UI EVENT LISTENERS
+    // --------------------------------------------------------------------------
+    function requestPointerLockSafe() {
+      try {
+        if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+          state.pointerLockIgnoreUntil = performance.now() + 180;
+          canvas.requestPointerLock();
+        }
+      } catch (e) {}
+    }
+
+    function exitPointerLockSafe() {
+      try {
+        if (document.pointerLockElement && document.exitPointerLock) {
+          document.exitPointerLock();
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener('pointerlockchange', () => {
+      state.isPointerLocked = (document.pointerLockElement === canvas);
+      if (state.isPointerLocked) {
+        state.pointerLockIgnoreUntil = performance.now() + 180;
+      }
+      const badge = document.getElementById('lock-status-badge');
+      if (badge) {
+        badge.textContent = state.isPointerLocked
+          ? '마우스 조준 활성화 (ESC: 일시정지)'
+          : '클릭: 사격 · 드래그/마우스: 조준 · 우클릭/E: 줌';
+      }
+    });
+
+    function togglePauseMenu() {
+      if (state.phase === 'playing') {
+        state.phase = 'paused';
+        exitPointerLockSafe();
+        const menu = document.getElementById('menu-overlay');
+        menu.classList.remove('hidden');
+        document.getElementById('mode-tabs-bar').classList.add('hidden');
+        document.getElementById('menu-title').innerHTML = `PAUSED <span class="text-sky-400">MENU</span>`;
+        document.getElementById('menu-subtitle').textContent = '설정 변경 후 계속하기를 누르세요.';
+        document.getElementById('start-btn').textContent = '계속하기 (RESUME)';
+        document.getElementById('reset-match-btn').classList.remove('hidden');
+      } else if (state.phase === 'paused') {
+        state.phase = 'playing';
+        document.getElementById('menu-overlay').classList.add('hidden');
+        requestPointerLockSafe();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      const code = e.code;
+      keys[code] = true;
+
+      if (code === 'KeyP' || code === 'Escape') {
+        if (state.phase === 'playing' || state.phase === 'paused') {
+          togglePauseMenu();
+        }
+        return;
+      }
+
+      if (state.phase !== 'playing') return;
+
+      if (!player.alive) {
+        if (code === 'Space') {
+          e.preventDefault();
+          cycleSpectateTarget();
+        }
+        return;
+      }
+
+      if (code === 'Space') {
+        e.preventDefault();
+        if (player.grounded || player.jumpCount < player.maxJumps) {
+          player.vel.y = player.jumpCount === 0 ? 12.2 : 11.2;
+          player.grounded = false;
+          player.jumpCount++;
+          player.isSliding = false;
+        }
+      } else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyC') {
+        if (!player.isSliding && player.slideCooldown <= 0 && player.grounded) {
+          const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+          const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+          const wishDir = new THREE.Vector3();
+          if (keys['KeyW'] || keys['ArrowUp']) wishDir.add(forward);
+          if (keys['KeyS'] || keys['ArrowDown']) wishDir.sub(forward);
+          if (keys['KeyD'] || keys['ArrowRight']) wishDir.add(right);
+          if (keys['KeyA'] || keys['ArrowLeft']) wishDir.sub(right);
+          if (wishDir.lengthSq() === 0) wishDir.copy(forward);
+          wishDir.normalize();
+
+          player.isSliding = true;
+          player.slideTimer = 0.48;
+          player.slideCooldown = 1.35;
+          player.slideDir.copy(wishDir);
+          sound.playSlide();
+        }
+      } else if (code === 'Digit1') {
+        switchWeapon(0);
+      } else if (code === 'Digit2') {
+        switchWeapon(1);
+      } else if (code === 'Digit3') {
+        switchWeapon(2);
+      } else if (code === 'KeyR') {
+        startReload();
+      } else if (code === 'KeyE') {
+        toggleZoom();
+      } else if (code === 'KeyK') {
+        state.autoFire = !state.autoFire;
+        state.autoFireHoldTimer = 0;
+        sound.playUiClick();
+        updateHud();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    window.addEventListener('wheel', (e) => {
+      if (state.phase !== 'playing' || !player.alive) return;
+      if (e.deltaY > 0) switchWeapon((player.currentWeaponIdx + 1) % 3);
+      else if (e.deltaY < 0) switchWeapon((player.currentWeaponIdx + 2) % 3);
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (state.phase !== 'playing') return;
+      sound.init();
+
+      if (!player.alive) {
+        cycleSpectateTarget();
+        return;
+      }
+
+      if (e.button === 0) {
+        isMouseDown = true;
+        state.isDraggingLook = true;
+        state.lastPointerX = e.clientX;
+        state.lastPointerY = e.clientY;
+        requestPointerLockSafe();
+        shootWeapon();
+      } else if (e.button === 2) {
+        toggleZoom();
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) {
+        isMouseDown = false;
+        state.isDraggingLook = false;
+      }
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('mousemove', (e) => {
+      if (state.phase !== 'playing') return;
+      const sens = 0.0022 * state.sensitivity * (player.isZoomed ? 0.52 : 1.0);
+
+      if (state.isPointerLocked) {
+        if (performance.now() < state.pointerLockIgnoreUntil) return;
+        const dx = THREE.MathUtils.clamp(e.movementX || 0, -90, 90);
+        const dy = THREE.MathUtils.clamp(e.movementY || 0, -90, 90);
+        if (!player.alive) {
+          state.spectateYawOffset -= dx * sens;
+        } else {
+          player.yaw -= dx * sens;
+          player.pitch = THREE.MathUtils.clamp(player.pitch - dy * sens, -Math.PI / 2 + 0.06, Math.PI / 2 - 0.06);
+        }
+      } else if (state.isDraggingLook) {
+        const dx = e.clientX - state.lastPointerX;
+        const dy = e.clientY - state.lastPointerY;
+        state.lastPointerX = e.clientX;
+        state.lastPointerY = e.clientY;
+        if (!player.alive) {
+          state.spectateYawOffset -= dx * sens * 1.4;
+        } else {
+          player.yaw -= dx * sens * 1.4;
+          player.pitch = THREE.MathUtils.clamp(player.pitch - dy * sens * 1.4, -Math.PI / 2 + 0.06, Math.PI / 2 - 0.06);
+        }
+      }
+    });
+
+    // Touch Look & Fire Controls
+    let touchLookId = null;
+    let touchLastX = 0;
+    let touchLastY = 0;
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (state.phase !== 'playing') return;
+      sound.init();
+      if (!player.alive) {
+        cycleSpectateTarget();
+        return;
+      }
+      if (touchLookId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        touchLookId = t.identifier;
+        touchLastX = t.clientX;
+        touchLastY = t.clientY;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (state.phase !== 'playing' || touchLookId === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === touchLookId) {
+          const dx = t.clientX - touchLastX;
+          const dy = t.clientY - touchLastY;
+          touchLastX = t.clientX;
+          touchLastY = t.clientY;
+          const sens = 0.0042 * state.sensitivity;
+          player.yaw -= dx * sens;
+          player.pitch = THREE.MathUtils.clamp(player.pitch - dy * sens, -Math.PI / 2 + 0.06, Math.PI / 2 - 0.06);
+        }
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === touchLookId) touchLookId = null;
+      }
+    }, { passive: true });
+
+    // Mobile Touch Action Buttons
+    document.getElementById('btn-touch-fire').addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      isMouseDown = true;
+      shootWeapon();
+    });
+    document.getElementById('btn-touch-fire').addEventListener('touchend', (e) => {
+      e.preventDefault();
+      isMouseDown = false;
+    });
+    document.getElementById('btn-touch-jump').addEventListener('click', () => {
+      if (player.grounded || player.jumpCount < player.maxJumps) {
+        player.vel.y = player.jumpCount === 0 ? 12.2 : 11.2;
+        player.grounded = false;
+        player.jumpCount++;
+      }
+    });
+    document.getElementById('btn-touch-slide').addEventListener('click', () => {
+      if (!player.isSliding && player.slideCooldown <= 0 && player.grounded) {
+        const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+        player.isSliding = true;
+        player.slideTimer = 0.48;
+        player.slideCooldown = 1.35;
+        player.slideDir.copy(forward);
+      }
+    });
+    document.getElementById('btn-touch-zoom').addEventListener('click', () => toggleZoom());
+
+    // HUD Weapon Slot Clicks
+    document.querySelectorAll('.weapon-slot').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchWeapon(Number(btn.dataset.weapon));
+      });
+    });
+
+    document.getElementById('pause-btn').addEventListener('click', togglePauseMenu);
+    document.getElementById('autofire-btn').addEventListener('click', () => {
+      state.autoFire = !state.autoFire;
+      state.autoFireHoldTimer = 0;
+      sound.playUiClick();
+      updateHud();
+    });
+    document.getElementById('next-spectate-btn').addEventListener('click', cycleSpectateTarget);
+
+    // Mode Switch Tabs (Bot vs PvP)
+    const tabBotBtn = document.getElementById('tab-bot-mode');
+    const tabPvpBtn = document.getElementById('tab-pvp-mode');
+
+    tabBotBtn.addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      state.gameMode = 'bot';
+      tabBotBtn.className = 'py-2.5 rounded-xl font-display font-bold text-base bg-sky-500/25 border border-sky-400/60 text-white transition cursor-pointer';
+      tabPvpBtn.className = 'py-2.5 rounded-xl font-display font-bold text-base text-slate-400 hover:text-white transition cursor-pointer';
+      document.getElementById('bot-setup-section').classList.remove('hidden');
+      document.getElementById('pvp-setup-section').classList.add('hidden');
+      document.getElementById('menu-primary-actions').classList.remove('hidden');
+    });
+
+    tabPvpBtn.addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      state.gameMode = 'pvp';
+      tabPvpBtn.className = 'py-2.5 rounded-xl font-display font-bold text-base bg-amber-500/25 border border-amber-400/60 text-white transition cursor-pointer';
+      tabBotBtn.className = 'py-2.5 rounded-xl font-display font-bold text-base text-slate-400 hover:text-white transition cursor-pointer';
+      document.getElementById('bot-setup-section').classList.add('hidden');
+      document.getElementById('pvp-setup-section').classList.remove('hidden');
+      document.getElementById('menu-primary-actions').classList.add('hidden');
+    });
+
+    // Bot Team Count Buttons
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sound.init();
+        sound.playUiClick();
+        state.botCount = Number(btn.dataset.count);
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.className = 'mode-btn bg-slate-800/80 border border-white/10 text-slate-300 py-2.5 rounded-xl font-display font-bold text-base hover:bg-slate-800 transition cursor-pointer';
+        });
+        btn.className = 'mode-btn bg-sky-500/25 border-2 border-sky-400 text-white py-2.5 rounded-xl font-display font-bold text-base transition cursor-pointer';
+      });
+    });
+
+    // Bot Difficulty Buttons
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sound.init();
+        sound.playUiClick();
+        state.difficulty = btn.dataset.diff;
+        document.querySelectorAll('.diff-btn').forEach(b => {
+          b.className = 'diff-btn bg-slate-800/80 border border-white/10 text-slate-300 py-2 rounded-xl font-bold text-sm hover:bg-slate-800 transition cursor-pointer';
+        });
+        btn.className = 'diff-btn bg-sky-500/25 border-2 border-sky-400 text-white py-2 rounded-xl font-bold text-sm transition cursor-pointer';
+      });
+    });
+
+    // PvP Team Size Buttons (1v1, 2v2, 3v3)
+    document.querySelectorAll('.pvp-size-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sound.init();
+        sound.playUiClick();
+        state.pvpTeamSize = Number(btn.dataset.pvpSize);
+        document.querySelectorAll('.pvp-size-btn').forEach(b => {
+          b.className = 'pvp-size-btn bg-slate-900 border border-white/10 text-slate-300 py-2 rounded-xl font-display font-bold text-sm hover:bg-slate-800 transition cursor-pointer';
+        });
+        btn.className = 'pvp-size-btn bg-amber-500/25 border-2 border-amber-400 text-white py-2 rounded-xl font-display font-bold text-sm transition cursor-pointer';
+      });
+    });
+
+    // PvP Room Buttons
+    document.getElementById('create-room-btn').addEventListener('click', createPvpRoom);
+    document.getElementById('join-room-btn').addEventListener('click', joinPvpRoom);
+    document.getElementById('leave-room-btn').addEventListener('click', () => {
+      sound.playUiClick();
+      leavePvpRoom();
+    });
+    document.getElementById('force-start-pvp-btn').addEventListener('click', () => {
+      sound.playUiClick();
+      hostFinalizeTeamsAndStartVote();
+    });
+
+    document.getElementById('copy-room-code-btn').addEventListener('click', () => {
+      const code = document.getElementById('created-room-code').textContent;
+      const tempInput = document.createElement('input');
+      tempInput.value = code;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(tempInput);
+      showPvpMessage(`PIN 번호 [${code}]가 클립보드에 복사되었습니다!`);
+    });
+
+    // Sensitivity Slider
+    document.getElementById('sens-slider').addEventListener('input', (e) => {
+      state.sensitivity = Number(e.target.value);
+      document.getElementById('sens-value').textContent = `${state.sensitivity.toFixed(1)}x`;
+    });
+
+    // Primary Start / Resume / Reset Buttons
+    document.getElementById('start-btn').addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      if (state.phase === 'paused') {
+        togglePauseMenu();
+      } else {
+        openMapVotingPhase();
+      }
+    });
+
+    document.getElementById('reset-match-btn').addEventListener('click', () => {
+      sound.playUiClick();
+      clearPhaseTimers();
+      leavePvpRoom();
+      state.phase = 'menu';
+      state.round = 1;
+      state.playerScore = 0;
+      state.botScore = 0;
+
+      document.getElementById('hud').classList.add('hidden');
+      document.getElementById('crosshair-container').classList.add('hidden');
+      document.getElementById('spectator-banner').classList.add('hidden');
+      document.getElementById('mode-tabs-bar').classList.remove('hidden');
+      document.getElementById('menu-title').innerHTML = `RIVALS <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-cyan-300">ARENA</span>`;
+      document.getElementById('menu-subtitle').textContent = '맵 투표와 무기 로드아웃 선택 후 5라운드를 먼저 승리하세요!';
+      document.getElementById('start-btn').textContent = 'PLAY MATCH';
+      document.getElementById('reset-match-btn').classList.add('hidden');
+      if (state.gameMode === 'bot') {
+        document.getElementById('menu-primary-actions').classList.remove('hidden');
+      } else {
+        document.getElementById('menu-primary-actions').classList.add('hidden');
+      }
+    });
+
+    // Phase 1 & Phase 2 Confirm Buttons
+    document.getElementById('confirm-map-vote-btn').addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      if (state.gameMode === 'pvp' && state.pvpRole === 'guest') {
+        showPvpMessage('방장의 투표 집계를 기다리는 중입니다...');
+        return;
+      }
+      finalizeMapVote();
+    });
+
+    document.getElementById('deploy-match-btn').addEventListener('click', () => {
+      sound.init();
+      sound.playUiClick();
+      if (state.gameMode === 'pvp') {
+        togglePvpLoadoutReady();
+      } else {
+        startMatchAfterLoadout();
+      }
+    });
+
+    // Window Resize Handler
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --------------------------------------------------------------------------
+    // 18. PLAYER PHYSICS, SPECTATOR CAMERA & MAIN RENDER LOOP
+    // --------------------------------------------------------------------------
+    function updatePlayer(dt) {
+      if (state.phase !== 'playing') return;
+
+      // Third-person Spectator Camera when Player is eliminated
+      if (!player.alive) {
+        const aliveAllies = bots.filter(b => b.alive && b.team === 'ally');
+        if (aliveAllies.length > 0) {
+          if (state.spectateIndex >= aliveAllies.length) state.spectateIndex = 0;
+          const targetAlly = aliveAllies[state.spectateIndex];
+          document.getElementById('spectate-target-name').textContent = targetAlly.name;
+          document.getElementById('spectate-target-hp').textContent = `HP ${Math.ceil(targetAlly.hp)}`;
+
+          const specYaw = targetAlly.yaw + Math.PI + state.spectateYawOffset;
+          const camBack = new THREE.Vector3(Math.sin(specYaw) * 4.5, 2.6, Math.cos(specYaw) * 4.5);
+          const desiredCamPos = targetAlly.pos.clone().add(camBack);
+          camera.position.lerp(desiredCamPos, Math.min(1, dt * 10));
+          camera.lookAt(targetAlly.pos.x, targetAlly.pos.y + 1.6, targetAlly.pos.z);
+        }
+        return;
+      }
+
+      // Cooldowns & Reloading
+      if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+      if (player.slideCooldown > 0) player.slideCooldown = Math.max(0, player.slideCooldown - dt);
+
+      const slidePct = Math.max(0, Math.min(100, (1 - player.slideCooldown / 1.35) * 100));
+      document.getElementById('slide-bar').style.width = `${slidePct}%`;
+      document.getElementById('slide-status').textContent = player.slideCooldown <= 0 ? 'READY' : `${player.slideCooldown.toFixed(1)}s`;
+
+      const w = player.weapons[player.currentWeaponIdx];
+      if (player.reloading && w) {
+        player.reloadTimer -= dt;
+        if (player.reloadTimer <= 0) {
+          player.reloading = false;
+          w.ammo = w.magSize;
+          updateHud();
+        }
+      }
+
+      // Continuous Fire (Hold Left Click or Auto-Fire [K])
+      if (w && !player.reloading) {
+        if (isMouseDown && w.auto) {
+          shootWeapon();
+        } else if (state.autoFire) {
+          const onTarget = checkCrosshairOnEnemy();
+          const lockRing = document.getElementById('ch-lock-ring');
+          if (onTarget) {
+            state.autoFireHoldTimer += dt;
+            if (lockRing) lockRing.style.opacity = '1';
+            if (state.autoFireHoldTimer >= (w.autoFireDelay || 0)) {
+              shootWeapon();
+            }
+          } else {
+            state.autoFireHoldTimer = 0;
+            if (lockRing) lockRing.style.opacity = '0';
+          }
+        } else {
+          const lockRing = document.getElementById('ch-lock-ring');
+          if (lockRing) lockRing.style.opacity = '0';
+        }
+      }
+
+      // Movement Input
+      const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+      const wishDir = new THREE.Vector3();
+
+      if (keys['KeyW'] || keys['ArrowUp']) wishDir.add(forward);
+      if (keys['KeyS'] || keys['ArrowDown']) wishDir.sub(forward);
+      if (keys['KeyD'] || keys['ArrowRight']) wishDir.add(right);
+      if (keys['KeyA'] || keys['ArrowLeft']) wishDir.sub(right);
+      if (wishDir.lengthSq() > 0) wishDir.normalize();
+
+      const baseSpeed = player.isZoomed ? 7.2 : 11.4;
+
+      if (player.isSliding) {
+        player.slideTimer -= dt;
+        player.vel.x = player.slideDir.x * 19.5;
+        player.vel.z = player.slideDir.z * 19.5;
+        if (player.slideTimer <= 0) {
+          player.isSliding = false;
+        }
+      } else {
+        const accel = player.grounded ? 14.0 : 5.5;
+        player.vel.x = THREE.MathUtils.lerp(player.vel.x, wishDir.x * baseSpeed, Math.min(1, dt * accel));
+        player.vel.z = THREE.MathUtils.lerp(player.vel.z, wishDir.z * baseSpeed, Math.min(1, dt * accel));
+      }
+
+      // Gravity & Box Collisions
+      player.vel.y -= 28 * dt;
+      player.pos.addScaledVector(player.vel, dt);
+      const wasGrounded = player.grounded;
+      player.grounded = resolveBoxCollisions(player.pos, 0.5, 2.0);
+      if (player.grounded) {
+        if (!wasGrounded && player.vel.y < 0) player.vel.y = 0;
+        player.jumpCount = 0;
+      }
+
+      // Jump Pads
+      for (const pad of jumpPads) {
+        if (Math.hypot(player.pos.x - pad.x, player.pos.z - pad.z) < pad.radius && Math.abs(player.pos.y - pad.y) < 1.2) {
+          player.vel.y = 18.5;
+          player.grounded = false;
+          player.jumpCount = 1;
+          sound.playJumpPad();
+        }
+      }
+
+      // Camera Position, Rotation & Weapon Sway
+      const eyeHeight = player.isSliding ? 1.05 : 1.72;
+      camera.position.set(player.pos.x, player.pos.y + eyeHeight, player.pos.z);
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+      camera.rotation.z = player.isSliding ? 0.06 : 0;
+
+      // Viewmodel Recoil Recovery & Bobbing
+      player.recoilOffset = THREE.MathUtils.lerp(player.recoilOffset, 0, Math.min(1, dt * 14));
+      const horizSpeed = Math.hypot(player.vel.x, player.vel.z);
+      const bob = (player.grounded && horizSpeed > 1.0) ? Math.sin(performance.now() * 0.014) * 0.012 : 0;
+      viewModelGroup.position.set(0, bob, player.recoilOffset);
+
+      // Dynamic Crosshair Spread
+      const spreadPx = Math.round(4 + (horizSpeed / baseSpeed) * 9 + player.recoilOffset * 90);
+      document.getElementById('ch-top').style.marginTop = `${-10 - spreadPx}px`;
+      document.getElementById('ch-bottom').style.marginTop = `${spreadPx}px`;
+      document.getElementById('ch-left').style.marginLeft = `${-10 - spreadPx}px`;
+      document.getElementById('ch-right').style.marginLeft = `${spreadPx}px`;
+    }
+
+    let lastFrameTime = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      // Animate Jump Pad Glow Rings
+      for (let i = 0; i < jumpPads.length; i++) {
+        jumpPads[i].mesh.rotation.y += dt * 2.2;
+      }
+
+      if (state.phase === 'playing' || state.phase === 'round_end') {
+        updatePlayer(dt);
+        updateBots(dt);
+        updateProjectilesAndTracers(dt);
+        updateBotWorldLabels();
+        updatePvpStateSync(dt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      animate();
+    };
+  </script>
+</body>
+</html>
