@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ko" style="background-color:#0b1120;color:#f8fafc;margin:0;padding:0;width:100%;height:100%;overflow:hidden;">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RIVALS TOWER - Valorant TDM Skyscraper FPS</title>
+  <title>RIVALS BARN - Valorant TDM Barn Arena FPS</title>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', sans-serif;
     }
     html, body {
       margin: 0;
@@ -27,23 +27,20 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #0b1120;
+      background-color: #1c120c;
       color: #f8fafc;
     }
     #game-canvas {
-      position: fixed;
-      inset: 0;
       display: block;
       width: 100vw;
       height: 100vh;
-      z-index: 0;
     }
     .glass-panel {
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.86);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(148, 163, 184, 0.28);
-      box-shadow: 0 20px 45px -12px rgba(2, 6, 23, 0.82);
+      box-shadow: 0 20px 45px -12px rgba(2, 6, 23, 0.8);
     }
     .glass-card {
       background: rgba(30, 41, 59, 0.82);
@@ -52,7 +49,7 @@
     }
     .glass-card:hover {
       background: rgba(51, 65, 85, 0.94);
-      border-color: rgba(56, 189, 248, 0.75);
+      border-color: rgba(251, 191, 36, 0.75);
       transform: translateY(-2px);
     }
     .custom-scroll::-webkit-scrollbar {
@@ -66,10 +63,9 @@
       background: rgba(100, 116, 139, 0.65);
       border-radius: 9999px;
     }
-    /* High-visibility Crosshair with dark outline */
     .crosshair-bar {
-      background-color: #38bdf8;
-      box-shadow: 0 0 0 1.5px rgba(2, 6, 23, 0.96), 0 0 6px rgba(56, 189, 248, 0.8);
+      background-color: #22d3ee;
+      box-shadow: 0 0 0 1.5px rgba(2, 6, 23, 0.95), 0 0 6px rgba(34, 211, 238, 0.75);
     }
     @keyframes hitFlash {
       0% { transform: translate(-50%, -50%) scale(1.35); opacity: 1; }
@@ -92,12 +88,12 @@
   <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-4 sm:p-6">
     <!-- Top Scoreboard & Round Timer -->
     <div class="flex items-start justify-between gap-3">
-      <!-- Left: Match Status, 1F/2F Floor Badge & Auto-Fire Indicator -->
+      <!-- Left: Match Status, 1F/2F Floor Badge, Credits & Auto-Fire Indicator -->
       <div class="flex flex-col gap-2">
         <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3">
-          <span class="text-xs font-extrabold tracking-widest uppercase text-sky-400">VALORANT TDM · 88F</span>
+          <span class="text-xs font-extrabold tracking-widest uppercase text-amber-400">VALORANT TDM · BARN</span>
           <span class="text-slate-600">|</span>
-          <span id="floor-status-badge" class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-[11px] font-black text-sky-300">1F · 1층</span>
+          <span id="floor-status-badge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-black text-emerald-300">1F · 헛간 1층</span>
           <span class="text-slate-600">|</span>
           <span id="alive-status" class="text-xs font-bold text-slate-200">BLUE 1 vs RED 1</span>
         </div>
@@ -114,7 +110,7 @@
         </div>
       </div>
 
-      <!-- Center: Scoreboard & Round Clock -->
+      <!-- Center: Scoreboard, Round Clock & Banners -->
       <div class="flex flex-col items-center gap-2">
         <div class="glass-panel rounded-2xl px-5 py-2.5 flex items-center gap-5">
           <div class="text-center">
@@ -138,6 +134,12 @@
             방어막 해제까지 <span id="barrier-hud-seconds" class="text-amber-400">5.0</span>초
           </div>
         </div>
+
+        <!-- Cursor Unlocked Notice (Shown when ESC unlocks mouse without going to lobby) -->
+        <div id="cursor-unlocked-banner" class="hidden glass-panel rounded-2xl px-5 py-2 border border-sky-400/70 text-center shadow-lg">
+          <div class="text-xs font-extrabold text-sky-300">🖱️ 마우스 커서 잠금 해제됨 (전투 계속 진행 중)</div>
+          <div class="text-[11px] font-bold text-slate-200 mt-0.5">게임 화면을 클릭하면 다시 조준이 잠깁니다 · [B] 상점</div>
+        </div>
       </div>
 
       <!-- Right: Killfeed -->
@@ -148,14 +150,6 @@
     <div id="spectate-banner" class="hidden mx-auto glass-panel rounded-2xl px-5 py-2.5 text-center border border-sky-400/50">
       <div class="text-[11px] font-bold uppercase tracking-widest text-sky-400">SPECTATING ALLY · [V] 시점 전환</div>
       <div id="spectate-target-name" class="text-sm font-extrabold text-white mt-0.5">아군 관전 중</div>
-    </div>
-
-    <!-- Cursor Unlocked Notice (Shown on ESC without returning to lobby) -->
-    <div id="cursor-unlocked-banner" class="hidden mx-auto pointer-events-auto glass-panel rounded-2xl px-4 py-2 flex items-center gap-3 border border-sky-400/50 shadow-lg">
-      <span class="text-xs font-extrabold text-sky-300">🖱️ 커서 잠금 해제됨 · 게임 화면을 클릭하면 다시 조준합니다</span>
-      <button id="open-lobby-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-600 transition cursor-pointer">
-        로비 메뉴
-      </button>
     </div>
 
     <!-- Bottom HUD: Health/Armor & Weapon Slots (1: Primary, 2: Sidearm, 3: Karambit) -->
@@ -182,14 +176,14 @@
         </div>
       </div>
 
-      <!-- Weapon Slots & Ammo Counter (n / m) -->
+      <!-- Weapon Slots & n / m Ammo Counter -->
       <div class="flex flex-col items-end gap-2 w-full sm:w-auto">
         <div class="flex items-center gap-2">
           <div id="weapon-slot-1" class="glass-panel rounded-xl px-3 py-1.5 text-xs font-bold border border-sky-400 text-white">
-            [1] 밴달 (25/50)
+            [1] 밴달
           </div>
           <div id="weapon-slot-2" class="glass-panel rounded-xl px-3 py-1.5 text-xs font-bold text-slate-400">
-            [2] 고스트 (15/30)
+            [2] 고스트
           </div>
           <div id="weapon-slot-3" class="glass-panel rounded-xl px-3 py-1.5 text-xs font-bold text-slate-400">
             [3] 카람빗
@@ -197,7 +191,10 @@
         </div>
         <div class="glass-panel rounded-2xl px-5 py-3 flex items-center gap-4">
           <div class="text-right">
-            <div id="weapon-name" class="text-xs font-extrabold uppercase tracking-wider text-sky-400">밴달 (VANDAL)</div>
+            <div class="flex items-center justify-end gap-1.5">
+              <span id="weapon-skin-badge" class="px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400 text-[10px] font-black text-amber-200">프라임 골드</span>
+              <span id="weapon-name" class="text-xs font-extrabold uppercase tracking-wider text-sky-400">밴달 (VANDAL)</span>
+            </div>
             <div class="flex items-baseline justify-end gap-1.5 mt-0.5">
               <span id="ammo-current" class="text-3xl font-black text-white tabular-nums">25</span>
               <span class="text-slate-500 font-bold text-lg">/</span>
@@ -208,7 +205,7 @@
             </div>
           </div>
           <div id="reload-badge" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-extrabold animate-pulse">
-            기존 탄창 폐기 · 재장전 중...
+            탄창 폐기 · 재장전 중...
           </div>
         </div>
       </div>
@@ -245,28 +242,204 @@
     </div>
   </div>
 
+  <!-- MAIN LOBBY OVERLAY -->
+  <div id="menu-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm overflow-y-auto">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-2xl my-auto">
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700/70 pb-5 mb-5">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-extrabold tracking-wider uppercase">
+            VALORANT TDM · 2-STORY COUNTRYSIDE BARN ARENA (1F & 2F)
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white mt-2">RIVALS BARN</h1>
+          <p id="menu-subtitle" class="text-xs sm:text-sm text-slate-300 mt-0.5">1층·2층 건초 다락방 복층 헛간 전장 · 스폰 5초 대기 후 방어막 해제 · 3선승제</p>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80">
+          <button id="tab-bot-mode" class="py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm bg-amber-400 text-slate-950 shadow transition cursor-pointer">
+            🤖 봇 대전
+          </button>
+          <button id="tab-pvp-mode" class="py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm text-slate-300 hover:bg-slate-800 transition cursor-pointer">
+            ⚔️ 사람 대 사람
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL A: BOT MATCH SETTINGS -->
+      <div id="bot-mode-panel" class="space-y-4 mb-5">
+        <div class="bg-slate-900/75 border border-slate-700/70 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-extrabold text-slate-200 uppercase tracking-wider">팀 규모 선택 (1v1 / 2v2 / 3v3)</span>
+            <span class="text-[11px] font-bold text-amber-400">3선승제</span>
+          </div>
+          <div id="bot-count-buttons" class="grid grid-cols-3 gap-2.5">
+            <button data-count="1" class="bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-amber-400 text-slate-950 shadow transition cursor-pointer">
+              1 vs 1
+            </button>
+            <button data-count="2" class="bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-slate-800 text-slate-200 hover:bg-slate-700 transition cursor-pointer">
+              2 vs 2
+            </button>
+            <button data-count="3" class="bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-slate-800 text-slate-200 hover:bg-slate-700 transition cursor-pointer">
+              3 vs 3
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL B: MULTIPLAYER ROOM (6-DIGIT PIN + 3-MIN WAIT + HOST TEAM ASSIGNMENT) -->
+      <div id="pvp-mode-panel" class="hidden space-y-4 mb-5">
+        <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-amber-300 uppercase tracking-wider">사람 대 사람 멀티플레이 (6자리 PIN)</span>
+            <span id="pvp-auth-status" class="text-[11px] text-emerald-400 font-bold">온라인 동기화 준비됨 ●</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">내 닉네임</label>
+              <input id="pvp-nickname-input" type="text" maxlength="12" placeholder="플레이어 이름 입력" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">대전 인원 규모</label>
+              <div id="pvp-team-size-buttons" class="grid grid-cols-3 gap-1.5">
+                <button data-pvpsize="1" class="pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-amber-400 text-slate-950 transition cursor-pointer">1v1</button>
+                <button data-pvpsize="2" class="pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">2v2</button>
+                <button data-pvpsize="3" class="pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">3v3</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="pvp-entry-controls" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="text-xs font-extrabold text-white">방 만들기 (방장)</div>
+              <div class="flex gap-2">
+                <input id="host-pin-input" type="text" maxlength="6" placeholder="6자리 숫자 PIN" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-black tracking-widest text-center text-amber-300 focus:outline-none focus:border-amber-400" />
+                <button id="create-room-btn" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs whitespace-nowrap transition cursor-pointer">
+                  방 생성
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="text-xs font-extrabold text-white">방 참여하기 (게스트)</div>
+              <div class="flex gap-2">
+                <input id="join-room-input" type="text" maxlength="6" placeholder="PIN 6자리 입력" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-black tracking-widest text-center text-sky-300 focus:outline-none focus:border-sky-400" />
+                <button id="join-room-btn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs whitespace-nowrap transition cursor-pointer">
+                  입장
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="pvp-waiting-box" class="hidden bg-slate-950/90 border border-amber-500/40 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-400">방 PIN:</span>
+                <span id="created-room-code" class="text-base font-black tracking-widest text-amber-300">000000</span>
+                <button id="copy-room-code-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer">
+                  복사
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold text-slate-400">남은 대기시간</span>
+                <span id="pvp-wait-timer-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-black tabular-nums">
+                  03:00
+                </span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="bg-sky-950/40 border border-sky-500/35 rounded-xl p-3">
+                <div class="text-xs font-black text-sky-400 mb-2">🔵 BLUE TEAM</div>
+                <div id="blue-team-slots" class="space-y-1.5"></div>
+              </div>
+              <div class="bg-rose-950/40 border border-rose-500/35 rounded-xl p-3">
+                <div class="text-xs font-black text-rose-400 mb-2">🔴 RED TEAM</div>
+                <div id="red-team-slots" class="space-y-1.5"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button id="host-skip-wait-btn" class="hidden px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow transition cursor-pointer">
+                ⏭️ 대기 건너뛰기 (빈자리 봇 충원 후 시작)
+              </button>
+              <span id="guest-wait-notice" class="hidden text-xs font-bold text-amber-300">
+                방장이 팀을 편성하고 있습니다...
+              </span>
+              <button id="leave-room-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/80 text-slate-200 font-bold text-xs transition cursor-pointer ml-auto">
+                방 나가기
+              </button>
+            </div>
+          </div>
+
+          <div id="pvp-message-box" class="hidden rounded-xl px-3.5 py-2 text-xs font-bold"></div>
+        </div>
+      </div>
+
+      <!-- Shared Controls: Precision Auto-Fire & Sensitivity -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        <div class="bg-slate-900/75 border border-slate-700/70 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold text-white">정밀 오토 발사 [K]</div>
+            <div class="text-[11px] text-slate-400">조준점이 적 히트박스에 닿을 때만 사격</div>
+          </div>
+          <button id="toggle-autofire-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs font-extrabold text-slate-200 hover:border-amber-400 transition cursor-pointer">
+            <span id="autofire-status-label">OFF</span>
+          </button>
+        </div>
+
+        <div class="bg-slate-900/75 border border-slate-700/70 rounded-2xl p-3.5">
+          <div class="flex justify-between text-xs font-extrabold mb-1.5">
+            <span class="text-white">마우스 감도</span>
+            <span id="sens-val" class="text-amber-400">1.0x</span>
+          </div>
+          <input id="sens-slider" type="range" min="0.3" max="2.5" step="0.1" value="1.0" class="w-full accent-amber-400 cursor-pointer" />
+        </div>
+      </div>
+
+      <!-- Controls Cheat Sheet -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl px-4 py-2.5 text-[11px] text-slate-300 flex flex-wrap justify-between gap-2 mb-5">
+        <span><strong class="text-white">WASD</strong> 이동</span>
+        <span><strong class="text-white">SPACE</strong> 2단 점프</span>
+        <span><strong class="text-white">SHIFT</strong> 웅크리기</span>
+        <span><strong class="text-white">1·2·3 / R</strong> 무기/재장전</span>
+        <span><strong class="text-white">B</strong> 무기·탄약 상점</span>
+        <span><strong class="text-white">ESC</strong> 커서 잠금 해제</span>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div id="menu-primary-actions" class="flex flex-col sm:flex-row gap-3">
+        <button id="start-btn" class="flex-1 py-3.5 px-6 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base shadow-lg transition cursor-pointer">
+          PLAY MATCH (헛간 전장 입장 · 무기 선택)
+        </button>
+        <button id="reset-match-btn" class="hidden py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-extrabold text-sm transition cursor-pointer">
+          매치 초기화
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- IN-ARENA 2-STEP WEAPON & AMMO SHOP OVERLAY (STEP 1: 10 PRIMARIES -> STEP 2: 5 SIDEARMS + AMMO PURCHASE) -->
   <div id="loadout-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[4px] overflow-y-auto">
-    <div class="glass-panel rounded-3xl p-5 sm:p-6 w-full max-w-5xl my-auto border border-sky-400/40">
+    <div class="glass-panel rounded-3xl p-5 sm:p-6 w-full max-w-5xl my-auto border border-amber-400/40">
       <!-- Top Bar -->
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/80 pb-4 mb-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span id="loadout-step-badge" class="px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-300 text-[11px] font-extrabold uppercase tracking-wider">
+            <span id="loadout-step-badge" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] font-extrabold uppercase tracking-wider">
               STEP 1 / 2 · 주무기 선택 (10종)
             </span>
             <span id="shop-credits-display" class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-black tabular-nums">
               💰 보유 자금: 2,000 CR
             </span>
-            <span class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-extrabold">
-              ⚠ 발로란트 장전 규칙: 재장전 시 기존 탄창은 버려집니다
+            <span class="px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/40 text-rose-200 text-[11px] font-extrabold">
+              ⚠ 재장전 시 기존 탄창은 버려집니다
             </span>
           </div>
           <h2 id="loadout-step-title" class="text-xl sm:text-2xl font-black text-white mt-1.5">1번 주무기를 선택하거나 탄약을 구매하세요</h2>
         </div>
 
         <div class="flex items-center gap-2.5">
-          <div class="px-4 py-2 rounded-2xl bg-slate-900/95 border border-amber-400/50 text-center">
+          <div id="loadout-barrier-box" class="px-4 py-2 rounded-2xl bg-slate-900/95 border border-amber-400/50 text-center">
             <div class="text-[10px] font-bold text-amber-300 uppercase">방어막 상태</div>
             <div id="loadout-barrier-timer" class="text-lg font-black text-white tabular-nums">5.0s</div>
           </div>
@@ -341,200 +514,18 @@
     </div>
   </div>
 
-  <!-- MAIN LOBBY / PAUSE OVERLAY -->
-  <div id="menu-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto">
-    <div class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-2xl my-auto">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700/70 pb-5 mb-5">
-        <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-[11px] font-extrabold tracking-wider uppercase">
-            VALORANT TDM · 88F SKYSCRAPER ARENA (1F & 2F)
-          </div>
-          <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white mt-2">RIVALS TOWER</h1>
-          <p id="menu-subtitle" class="text-xs sm:text-sm text-slate-300 mt-0.5">1층·2층 복층 발로란트 난투 전장 · 스폰 5초 대기 후 방어막 해제 · 3선승제</p>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80">
-          <button id="tab-bot-mode" class="py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm bg-sky-500 text-slate-950 shadow transition cursor-pointer">
-            🤖 봇 대전
-          </button>
-          <button id="tab-pvp-mode" class="py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm text-slate-300 hover:bg-slate-800 transition cursor-pointer">
-            ⚔️ 사람 대 사람
-          </button>
-        </div>
-      </div>
-
-      <!-- PANEL A: BOT MATCH SETTINGS -->
-      <div id="bot-mode-panel" class="space-y-4 mb-5">
-        <div class="bg-slate-900/75 border border-slate-700/70 rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-2.5">
-            <span class="text-xs font-extrabold text-slate-200 uppercase tracking-wider">팀 규모 선택 (전투 중 변경 시 즉시 아군·적군 봇 충원)</span>
-            <span class="text-[11px] font-bold text-sky-400">3선승제</span>
-          </div>
-          <div id="bot-count-buttons" class="grid grid-cols-3 gap-2.5">
-            <button data-count="1" class="bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-sky-500 text-slate-950 shadow transition cursor-pointer">
-              1 vs 1
-            </button>
-            <button data-count="2" class="bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-slate-800 text-slate-200 hover:bg-slate-700 transition cursor-pointer">
-              2 vs 2
-            </button>
-            <button data-count="3" class="bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-slate-800 text-slate-200 hover:bg-slate-700 transition cursor-pointer">
-              3 vs 3
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- PANEL B: MULTIPLAYER ROOM (6-DIGIT PIN + 3-MIN WAIT + HOST TEAM ASSIGNMENT) -->
-      <div id="pvp-mode-panel" class="hidden space-y-4 mb-5">
-        <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-sky-300 uppercase tracking-wider">사람 대 사람 멀티플레이 (6자리 PIN)</span>
-            <span id="pvp-auth-status" class="text-[11px] text-emerald-400 font-bold">멀티 동기화 준비됨 ●</span>
-          </div>
-
-          <!-- Nickname & Team Size -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-400 mb-1">내 닉네임</label>
-              <input id="pvp-nickname-input" type="text" maxlength="12" placeholder="플레이어 이름 입력" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:border-sky-400" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-400 mb-1">대전 인원 규모</label>
-              <div id="pvp-team-size-buttons" class="grid grid-cols-3 gap-1.5">
-                <button data-pvpsize="1" class="pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-sky-500 text-slate-950 transition cursor-pointer">1v1</button>
-                <button data-pvpsize="2" class="pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">2v2</button>
-                <button data-pvpsize="3" class="pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">3v3</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Create / Join Controls -->
-          <div id="pvp-entry-controls" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
-              <div class="text-xs font-extrabold text-white">방 만들기 (방장)</div>
-              <div class="flex gap-2">
-                <input id="host-pin-input" type="text" maxlength="6" placeholder="6자리 숫자 PIN" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-black tracking-widest text-center text-sky-300 focus:outline-none focus:border-sky-400" />
-                <button id="create-room-btn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs whitespace-nowrap transition cursor-pointer">
-                  방 생성
-                </button>
-              </div>
-            </div>
-
-            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
-              <div class="text-xs font-extrabold text-white">방 참여하기 (게스트)</div>
-              <div class="flex gap-2">
-                <input id="join-room-input" type="text" maxlength="6" placeholder="PIN 6자리 입력" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-black tracking-widest text-center text-amber-300 focus:outline-none focus:border-amber-400" />
-                <button id="join-room-btn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs whitespace-nowrap transition cursor-pointer">
-                  입장
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Waiting Lobby (3-Min Timer + Host Team Assignment + Skip Wait Button) -->
-          <div id="pvp-waiting-box" class="hidden bg-slate-950/90 border border-sky-500/40 rounded-2xl p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-slate-400">방 PIN:</span>
-                <span id="created-room-code" class="text-base font-black tracking-widest text-sky-300">000000</span>
-                <button id="copy-room-code-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer">
-                  복사
-                </button>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="text-[11px] font-bold text-slate-400">남은 대기시간</span>
-                <span id="pvp-wait-timer-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-black tabular-nums">
-                  03:00
-                </span>
-              </div>
-            </div>
-
-            <div id="pvp-lobby-status-text" class="text-xs font-semibold text-slate-300">
-              3분 카운트다운 동안 대기합니다. 방장은 플레이어 팀을 직접 편성하거나 [대기 건너뛰기]로 봇을 채워 즉시 경기장에 입장할 수 있습니다.
-            </div>
-
-            <!-- Blue vs Red Team Roster -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="bg-sky-950/40 border border-sky-500/35 rounded-xl p-3">
-                <div class="text-xs font-black text-sky-400 mb-2">🔵 BLUE TEAM</div>
-                <div id="blue-team-slots" class="space-y-1.5"></div>
-              </div>
-              <div class="bg-rose-950/40 border border-rose-500/35 rounded-xl p-3">
-                <div class="text-xs font-black text-rose-400 mb-2">🔴 RED TEAM</div>
-                <div id="red-team-slots" class="space-y-1.5"></div>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button id="host-skip-wait-btn" class="hidden px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow transition cursor-pointer">
-                ⏭️ 대기 건너뛰기 (빈자리 봇 충원 후 시작)
-              </button>
-              <span id="guest-wait-notice" class="hidden text-xs font-bold text-amber-300">
-                방장이 팀을 편성하고 있습니다. 3분 종료 또는 방장 시작 시 경기장에 입장합니다...
-              </span>
-              <button id="leave-room-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/80 text-slate-200 font-bold text-xs transition cursor-pointer ml-auto">
-                방 나가기
-              </button>
-            </div>
-          </div>
-
-          <div id="pvp-message-box" class="hidden rounded-xl px-3.5 py-2 text-xs font-bold"></div>
-        </div>
-      </div>
-
-      <!-- Shared Controls: Precision Auto-Fire & Sensitivity -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
-        <div class="bg-slate-900/75 border border-slate-700/70 rounded-2xl p-3.5 flex items-center justify-between gap-2">
-          <div>
-            <div class="text-xs font-extrabold text-white">정밀 오토 발사 [K]</div>
-            <div class="text-[11px] text-slate-400">조준점이 적 히트박스에 닿을 때만 사격</div>
-          </div>
-          <button id="toggle-autofire-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs font-extrabold text-slate-200 hover:border-sky-400 transition cursor-pointer">
-            <span id="autofire-status-label">OFF</span>
-          </button>
-        </div>
-
-        <div class="bg-slate-900/75 border border-slate-700/70 rounded-2xl p-3.5">
-          <div class="flex justify-between text-xs font-extrabold mb-1.5">
-            <span class="text-white">마우스 감도</span>
-            <span id="sens-val" class="text-sky-400">1.0x</span>
-          </div>
-          <input id="sens-slider" type="range" min="0.3" max="2.5" step="0.1" value="1.0" class="w-full accent-sky-400 cursor-pointer" />
-        </div>
-      </div>
-
-      <!-- Controls Cheat Sheet -->
-      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl px-4 py-2.5 text-[11px] text-slate-300 flex flex-wrap justify-between gap-2 mb-5">
-        <span><strong class="text-white">WASD</strong> 이동</span>
-        <span><strong class="text-white">SPACE</strong> 2단 점프</span>
-        <span><strong class="text-white">SHIFT</strong> 웅크리기</span>
-        <span><strong class="text-white">1·2·3 / R</strong> 무기/재장전</span>
-        <span><strong class="text-white">B</strong> 무기·탄약상점</span>
-        <span><strong class="text-white">ESC</strong> 커서해제</span>
-      </div>
-
-      <!-- Primary Action Buttons -->
-      <div id="menu-primary-actions" class="flex flex-col sm:flex-row gap-3">
-        <button id="start-btn" class="flex-1 py-3.5 px-6 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-base shadow-lg transition cursor-pointer">
-          PLAY MATCH (경기장 입장 · 무기 선택)
-        </button>
-        <button id="reset-match-btn" class="hidden py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-extrabold text-sm transition cursor-pointer">
-          매치 초기화
-        </button>
-      </div>
-    </div>
-  </div>
-
   <script>
     (function () {
-      // ==========================================================================
-      // 1. MULTIPLAYER IDENTITY
-      // ==========================================================================
+      'use strict';
+
+      // ========================================================================
+      // 1. PLAYER IDENTITY
+      // ========================================================================
       const currentUserId = 'plr_' + Math.random().toString(36).substring(2, 10);
 
-      // ==========================================================================
-      // 2. PROCEDURAL SOUND ENGINE (TONE.JS - NO EXTERNAL AUDIO URLS)
-      // ==========================================================================
+      // ========================================================================
+      // 2. PROCEDURAL SOUND ENGINE (TONE.JS)
+      // ========================================================================
       class SoundEngine {
         constructor() {
           this.ready = false;
@@ -584,78 +575,160 @@
 
         playHit(isHead) {
           if (!this.ready) return;
-          try {
-            this.synth.triggerAttackRelease(isHead ? 'A6' : 'E6', '32n');
-          } catch (e) {}
+          try { this.synth.triggerAttackRelease(isHead ? 'A6' : 'E6', '32n'); } catch (e) {}
         }
 
         playKill() {
           if (!this.ready) return;
-          try {
-            this.synth.triggerAttackRelease(['E5', 'B5'], '16n');
-          } catch (e) {}
+          try { this.synth.triggerAttackRelease(['E5', 'B5'], '16n'); } catch (e) {}
         }
 
         playReload() {
           if (!this.ready) return;
-          try {
-            this.synth.triggerAttackRelease('D4', '16n');
-          } catch (e) {}
+          try { this.synth.triggerAttackRelease('D4', '16n'); } catch (e) {}
         }
 
         playBarrierOpen() {
           if (!this.ready) return;
-          try {
-            this.synth.triggerAttackRelease(['C5', 'G5'], '8n');
-          } catch (e) {}
+          try { this.synth.triggerAttackRelease(['C5', 'G5'], '8n'); } catch (e) {}
         }
       }
       const sound = new SoundEngine();
 
-      // ==========================================================================
-      // 3. VALORANT WEAPON CATALOG:
-      //    - 10 PRIMARY WEAPONS (주무기 10종)
-      //    - 5 SIDEARM WEAPONS (보조무기 5종)
-      //    - 1 MELEE WEAPON (3번 고정: 카람빗)
-      // ==========================================================================
+      // ========================================================================
+      // 3. VALORANT WEAPON CATALOG WITH 16 SIGNATURE SKINS
+      //    - 10 PRIMARY WEAPONS
+      //    - 5 SIDEARM WEAPONS
+      //    - 1 MELEE WEAPON (KARAMBIT)
+      // ========================================================================
       const WEAPON_SVG = {
-        vandal: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-sky-300 fill-slate-800/90" stroke-width="2"><path d="M10 18 L32 14 L78 14 L82 11 L108 11 L108 16 L84 16 L80 21 L58 21 L54 31 L46 31 L49 21 L34 21 L26 30 L16 30 L21 21 L10 21 Z"/></svg>`,
-        phantom: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-sky-300 fill-slate-800/90" stroke-width="2"><path d="M10 18 L32 14 L82 14 L82 13 L114 13 L114 17 L82 17 L78 21 L58 21 L54 31 L46 31 L49 21 L34 21 L24 30 L14 30 Z"/></svg>`,
-        bulldog: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-sky-300 fill-slate-800/90" stroke-width="2"><path d="M14 17 L34 12 L86 12 L90 14 L106 14 L106 19 L82 19 L76 23 L32 23 L24 31 L14 31 Z"/></svg>`,
-        guardian: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-sky-300 fill-slate-800/90" stroke-width="2"><path d="M10 19 L36 14 L104 14 L104 18 L78 18 L72 22 L54 22 L51 30 L44 30 L46 22 L32 22 L22 30 L12 30 Z"/></svg>`,
-        spectre: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-sky-300 fill-slate-800/90" stroke-width="2"><path d="M22 15 L76 15 L76 13 L102 13 L102 18 L76 18 L72 22 L60 22 L58 32 L51 32 L53 22 L40 22 L36 30 L28 30 L31 22 L22 22 Z"/></svg>`,
-        stinger: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-sky-300 fill-slate-800/90" stroke-width="2"><path d="M24 15 L84 15 L96 15 L96 19 L74 19 L70 22 L58 22 L55 31 L48 31 L51 22 L36 22 L32 29 L24 29 Z"/></svg>`,
-        operator: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-amber-300 fill-slate-800/90" stroke-width="2"><path d="M6 19 L34 15 L114 15 L114 18 L86 18 L80 23 L48 23 L42 31 L32 31 L36 23 L16 23 L10 29 L6 29 Z"/><rect x="44" y="8" width="32" height="5" rx="2"/></svg>`,
-        marshal: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-amber-300 fill-slate-800/90" stroke-width="2"><path d="M10 19 L36 15 L110 15 L110 18 L78 18 L72 22 L36 22 L24 29 L12 29 Z"/><rect x="48" y="10" width="22" height="4" rx="1.5"/></svg>`,
-        judge: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-amber-300 fill-slate-800/90" stroke-width="2"><path d="M12 19 L36 14 L98 14 L98 19 L72 19 L68 23 L58 23 L58 31 L48 31 L48 23 L32 23 L22 30 L12 30 Z"/></svg>`,
-        odin: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-rose-300 fill-slate-800/90" stroke-width="2"><path d="M8 19 L32 13 L92 13 L96 15 L112 15 L112 20 L86 20 L80 24 L68 24 L68 32 L50 32 L50 24 L32 24 L22 31 L10 31 Z"/></svg>`,
-        classic: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-emerald-300 fill-slate-800/90" stroke-width="2"><path d="M36 12 L82 12 L82 19 L58 19 L53 31 L43 31 L48 19 L36 19 Z"/></svg>`,
-        shorty: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-amber-300 fill-slate-800/90" stroke-width="2"><path d="M24 16 L46 13 L94 13 L94 19 L52 19 L44 28 L30 28 L36 20 L24 20 Z"/></svg>`,
-        frenzy: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-emerald-300 fill-slate-800/90" stroke-width="2"><path d="M32 12 L86 12 L86 19 L62 19 L59 32 L49 32 L52 19 L32 19 Z"/></svg>`,
-        ghost: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-sky-300 fill-slate-800/90" stroke-width="2"><path d="M24 12 L72 12 L72 13 L102 13 L102 17 L72 17 L72 19 L48 19 L43 31 L33 31 L38 19 L24 19 Z"/></svg>`,
-        sheriff: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-amber-300 fill-slate-800/90" stroke-width="2"><path d="M30 13 L92 13 L92 18 L66 18 L66 22 L48 22 L42 31 L32 31 L38 20 L30 20 Z"/><rect x="48" y="14" width="14" height="7" rx="2"/></svg>`,
+        vandal: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-amber-300 fill-slate-800/90" stroke-width="2"><path d="M10 18 L32 14 L78 14 L82 11 L108 11 L108 16 L84 16 L80 21 L58 21 L54 31 L46 31 L49 21 L34 21 L26 30 L16 30 L21 21 L10 21 Z"/></svg>`,
+        phantom: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-rose-300 fill-slate-800/90" stroke-width="2"><path d="M10 18 L32 14 L82 14 L82 13 L114 13 L114 17 L82 17 L78 21 L58 21 L54 31 L46 31 L49 21 L34 21 L24 30 L14 30 Z"/></svg>`,
+        bulldog: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-fuchsia-300 fill-slate-800/90" stroke-width="2"><path d="M14 17 L34 12 L86 12 L90 14 L106 14 L106 19 L82 19 L76 23 L32 23 L24 31 L14 31 Z"/></svg>`,
+        guardian: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-yellow-200 fill-slate-800/90" stroke-width="2"><path d="M10 19 L36 14 L104 14 L104 18 L78 18 L72 22 L54 22 L51 30 L44 30 L46 22 L32 22 L22 30 L12 30 Z"/></svg>`,
+        spectre: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-violet-300 fill-slate-800/90" stroke-width="2"><path d="M22 15 L76 15 L76 13 L102 13 L102 18 L76 18 L72 22 L60 22 L58 32 L51 32 L53 22 L40 22 L36 30 L28 30 L31 22 L22 22 Z"/></svg>`,
+        stinger: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-cyan-300 fill-slate-800/90" stroke-width="2"><path d="M24 15 L84 15 L96 15 L96 19 L74 19 L70 22 L58 22 L55 31 L48 31 L51 22 L36 22 L32 29 L24 29 Z"/></svg>`,
+        operator: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-orange-400 fill-slate-800/90" stroke-width="2"><path d="M6 19 L34 15 L114 15 L114 18 L86 18 L80 23 L48 23 L42 31 L32 31 L36 23 L16 23 L10 29 L6 29 Z"/><rect x="44" y="8" width="32" height="5" rx="2"/></svg>`,
+        marshal: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-amber-400 fill-slate-800/90" stroke-width="2"><path d="M10 19 L36 15 L110 15 L110 18 L78 18 L72 22 L36 22 L24 29 L12 29 Z"/><rect x="48" y="10" width="22" height="4" rx="1.5"/></svg>`,
+        judge: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-yellow-300 fill-slate-800/90" stroke-width="2"><path d="M12 19 L36 14 L98 14 L98 19 L72 19 L68 23 L58 23 L58 31 L48 31 L48 23 L32 23 L22 30 L12 30 Z"/></svg>`,
+        odin: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-purple-300 fill-slate-800/90" stroke-width="2"><path d="M8 19 L32 13 L92 13 L96 15 L112 15 L112 20 L86 20 L80 24 L68 24 L68 32 L50 32 L50 24 L32 24 L22 31 L10 31 Z"/></svg>`,
+        classic: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-sky-300 fill-slate-800/90" stroke-width="2"><path d="M36 12 L82 12 L82 19 L58 19 L53 31 L43 31 L48 19 L36 19 Z"/></svg>`,
+        shorty: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-amber-400 fill-slate-800/90" stroke-width="2"><path d="M24 16 L46 13 L94 13 L94 19 L52 19 L44 28 L30 28 L36 20 L24 20 Z"/></svg>`,
+        frenzy: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-orange-300 fill-slate-800/90" stroke-width="2"><path d="M32 12 L86 12 L86 19 L62 19 L59 32 L49 32 L52 19 L32 19 Z"/></svg>`,
+        ghost: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-emerald-300 fill-slate-800/90" stroke-width="2"><path d="M24 12 L72 12 L72 13 L102 13 L102 17 L72 17 L72 19 L48 19 L43 31 L33 31 L38 19 L24 19 Z"/></svg>`,
+        sheriff: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-yellow-300 fill-slate-800/90" stroke-width="2"><path d="M30 13 L92 13 L92 18 L66 18 L66 22 L48 22 L42 31 L32 31 L38 20 L30 20 Z"/><rect x="48" y="14" width="14" height="7" rx="2"/></svg>`,
         karambit: `<svg viewBox="0 0 120 36" class="w-24 h-7 stroke-emerald-300 fill-slate-800/90" stroke-width="2"><circle cx="34" cy="20" r="5"/><path d="M39 18 L64 15 C78 13 88 18 94 26 C84 22 74 20 62 21 L39 22 Z"/></svg>`
       };
 
       const PRIMARY_WEAPONS = [
-        { id: 'vandal', slotType: 'primary', name: '밴달 (VANDAL)', sub: '돌격소총 · 단발 헤드 원샷', damage: 40, headMult: 4.0, fireRate: 0.11, magSize: 25, reloadTime: 1.5, spread: 0.011, pellets: 1, auto: true, color: 0x38bdf8, range: 150, stats: { dmg: 85, rof: 78, acc: 84 } },
-        { id: 'phantom', slotType: 'primary', name: '팬텀 (PHANTOM)', sub: '소음 소총 · 빠른 연사력', damage: 35, headMult: 3.6, fireRate: 0.09, magSize: 30, reloadTime: 1.45, spread: 0.009, pellets: 1, auto: true, color: 0x7dd3fc, range: 140, stats: { dmg: 78, rof: 88, acc: 88 } },
-        { id: 'bulldog', slotType: 'primary', name: '불독 (BULLDOG)', sub: '돌격소총 · 정밀 점사', damage: 32, headMult: 3.2, fireRate: 0.12, magSize: 24, reloadTime: 1.4, spread: 0.010, pellets: 1, auto: true, color: 0x60a5fa, range: 140, stats: { dmg: 72, rof: 82, acc: 86 } },
-        { id: 'guardian', slotType: 'primary', name: '가디언 (GUARDIAN)', sub: '반자동 · 고화력 정밀 사격', damage: 65, headMult: 3.0, fireRate: 0.22, magSize: 12, reloadTime: 1.5, spread: 0.003, pellets: 1, auto: false, color: 0x93c5fd, range: 180, stats: { dmg: 92, rof: 56, acc: 97 } },
-        { id: 'spectre', slotType: 'primary', name: '스펙터 (SPECTRE)', sub: '기관단총 · 기동성 연사', damage: 24, headMult: 2.6, fireRate: 0.075, magSize: 30, reloadTime: 1.25, spread: 0.018, pellets: 1, auto: true, color: 0x38bdf8, range: 100, stats: { dmg: 60, rof: 94, acc: 76 } },
-        { id: 'stinger', slotType: 'primary', name: '스팅어 (STINGER)', sub: '기관단총 · 초고속 근접 연사', damage: 21, headMult: 2.4, fireRate: 0.062, magSize: 20, reloadTime: 1.15, spread: 0.025, pellets: 1, auto: true, color: 0x7dd3fc, range: 85, stats: { dmg: 54, rof: 100, acc: 68 } },
-        { id: 'operator', slotType: 'primary', name: '오퍼레이터 (OPERATOR)', sub: '중량 저격총 · 몸통 원샷', damage: 150, headMult: 1.7, fireRate: 1.05, magSize: 5, reloadTime: 2.2, spread: 0.001, pellets: 1, auto: false, color: 0xfbbf24, range: 220, stats: { dmg: 100, rof: 22, acc: 100 } },
-        { id: 'marshal', slotType: 'primary', name: '마샬 (MARSHAL)', sub: '경량 저격총 · 빠른 줌인', damage: 101, headMult: 2.0, fireRate: 0.65, magSize: 5, reloadTime: 1.7, spread: 0.002, pellets: 1, auto: false, color: 0xfcd34d, range: 200, stats: { dmg: 94, rof: 42, acc: 98 } },
-        { id: 'judge', slotType: 'primary', name: '저지 (JUDGE)', sub: '자동 산탄총 · 근거리 제압', damage: 18, headMult: 1.6, fireRate: 0.34, magSize: 7, reloadTime: 1.75, spread: 0.068, pellets: 8, auto: true, color: 0xf59e0b, range: 45, stats: { dmg: 92, rof: 52, acc: 42 } },
-        { id: 'odin', slotType: 'primary', name: '오딘 (ODIN)', sub: '중기관총 · 100발 압도적 화망', damage: 28, headMult: 2.2, fireRate: 0.082, magSize: 100, reloadTime: 2.4, spread: 0.022, pellets: 1, auto: true, color: 0xf43f5e, range: 130, stats: { dmg: 76, rof: 92, acc: 70 } }
+        {
+          id: 'vandal', slotType: 'primary', name: '밴달 (VANDAL)', sub: '돌격소총 · 단발 헤드 원샷',
+          skinName: '프라임 골드', skinBadgeClass: 'bg-amber-500/25 border-amber-400 text-amber-200',
+          bodyColor: 0xf8fafc, metalColor: 0x1e293b, accentColor: 0xfbbf24, glowColor: 0x38bdf8,
+          damage: 40, headMult: 4.0, fireRate: 0.11, magSize: 25, reloadTime: 1.5, spread: 0.011, pellets: 1, auto: true, color: 0xfbbf24, range: 150,
+          stats: { dmg: 85, rof: 78, acc: 84 }
+        },
+        {
+          id: 'phantom', slotType: 'primary', name: '팬텀 (PHANTOM)', sub: '소음 소총 · 빠른 연사력',
+          skinName: '오니 크림슨', skinBadgeClass: 'bg-rose-500/25 border-rose-400 text-rose-200',
+          bodyColor: 0x881337, metalColor: 0x0f172a, accentColor: 0xf43f5e, glowColor: 0x10b981,
+          damage: 35, headMult: 3.6, fireRate: 0.09, magSize: 30, reloadTime: 1.45, spread: 0.009, pellets: 1, auto: true, color: 0xf43f5e, range: 140,
+          stats: { dmg: 78, rof: 88, acc: 88 }
+        },
+        {
+          id: 'bulldog', slotType: 'primary', name: '불독 (BULLDOG)', sub: '돌격소총 · 정밀 점사',
+          skinName: '글리치팝 네온', skinBadgeClass: 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200',
+          bodyColor: 0x1e1b4b, metalColor: 0x0f172a, accentColor: 0xe879f9, glowColor: 0x22d3ee,
+          damage: 32, headMult: 3.2, fireRate: 0.12, magSize: 24, reloadTime: 1.4, spread: 0.010, pellets: 1, auto: true, color: 0xe879f9, range: 140,
+          stats: { dmg: 72, rof: 82, acc: 86 }
+        },
+        {
+          id: 'guardian', slotType: 'primary', name: '가디언 (GUARDIAN)', sub: '반자동 · 고화력 정밀 사격',
+          skinName: '소버린 아이보리', skinBadgeClass: 'bg-yellow-500/25 border-yellow-300 text-yellow-200',
+          bodyColor: 0xfefce8, metalColor: 0x334155, accentColor: 0xd97706, glowColor: 0x60a5fa,
+          damage: 65, headMult: 3.0, fireRate: 0.22, magSize: 12, reloadTime: 1.5, spread: 0.003, pellets: 1, auto: false, color: 0xfcd34d, range: 180,
+          stats: { dmg: 92, rof: 56, acc: 97 }
+        },
+        {
+          id: 'spectre', slotType: 'primary', name: '스펙터 (SPECTRE)', sub: '기관단총 · 기동성 연사',
+          skinName: '싱귤래리티 보이드', skinBadgeClass: 'bg-violet-500/25 border-violet-400 text-violet-200',
+          bodyColor: 0x171717, metalColor: 0x2e1065, accentColor: 0x8b5cf6, glowColor: 0xc084fc,
+          damage: 24, headMult: 2.6, fireRate: 0.075, magSize: 30, reloadTime: 1.25, spread: 0.018, pellets: 1, auto: true, color: 0xa855f7, range: 100,
+          stats: { dmg: 60, rof: 94, acc: 76 }
+        },
+        {
+          id: 'stinger', slotType: 'primary', name: '스팅어 (STINGER)', sub: '기관단총 · 초고속 근접 연사',
+          skinName: '프리즘 오로라', skinBadgeClass: 'bg-cyan-500/25 border-cyan-400 text-cyan-200',
+          bodyColor: 0x0e7490, metalColor: 0x164e63, accentColor: 0x2dd4bf, glowColor: 0x38bdf8,
+          damage: 21, headMult: 2.4, fireRate: 0.062, magSize: 20, reloadTime: 1.15, spread: 0.025, pellets: 1, auto: true, color: 0x2dd4bf, range: 85,
+          stats: { dmg: 54, rof: 100, acc: 68 }
+        },
+        {
+          id: 'operator', slotType: 'primary', name: '오퍼레이터 (OPERATOR)', sub: '중량 저격총 · 몸통 원샷',
+          skinName: '엘더플레임 드래곤', skinBadgeClass: 'bg-orange-500/25 border-orange-400 text-orange-200',
+          bodyColor: 0x1c1917, metalColor: 0x0c0a09, accentColor: 0xea580c, glowColor: 0xf97316,
+          damage: 150, headMult: 1.7, fireRate: 1.05, magSize: 5, reloadTime: 2.2, spread: 0.001, pellets: 1, auto: false, color: 0xf97316, range: 220,
+          stats: { dmg: 100, rof: 22, acc: 100 }
+        },
+        {
+          id: 'marshal', slotType: 'primary', name: '마샬 (MARSHAL)', sub: '경량 저격총 · 빠른 줌인',
+          skinName: '프론티어 월넛', skinBadgeClass: 'bg-amber-600/30 border-amber-400 text-amber-200',
+          bodyColor: 0x78350f, metalColor: 0x292524, accentColor: 0xd97706, glowColor: 0xfbbf24, woodStock: true,
+          damage: 101, headMult: 2.0, fireRate: 0.65, magSize: 5, reloadTime: 1.7, spread: 0.002, pellets: 1, auto: false, color: 0xfbbf24, range: 200,
+          stats: { dmg: 94, rof: 42, acc: 98 }
+        },
+        {
+          id: 'judge', slotType: 'primary', name: '저지 (JUDGE)', sub: '자동 산탄총 · 근거리 제압',
+          skinName: '해저드 인더스트리얼', skinBadgeClass: 'bg-yellow-500/25 border-yellow-400 text-yellow-200',
+          bodyColor: 0xeab308, metalColor: 0x18181b, accentColor: 0x09090b, glowColor: 0xfacc15,
+          damage: 18, headMult: 1.6, fireRate: 0.34, magSize: 7, reloadTime: 1.75, spread: 0.068, pellets: 8, auto: true, color: 0xfacc15, range: 45,
+          stats: { dmg: 92, rof: 52, acc: 42 }
+        },
+        {
+          id: 'odin', slotType: 'primary', name: '오딘 (ODIN)', sub: '중기관총 · 100발 압도적 화망',
+          skinName: '리버 어비스', skinBadgeClass: 'bg-purple-500/25 border-purple-400 text-purple-200',
+          bodyColor: 0x27272a, metalColor: 0x09090b, accentColor: 0x9333ea, glowColor: 0xd8b4fe,
+          damage: 28, headMult: 2.2, fireRate: 0.082, magSize: 100, reloadTime: 2.4, spread: 0.022, pellets: 1, auto: true, color: 0xc084fc, range: 130,
+          stats: { dmg: 76, rof: 92, acc: 70 }
+        }
       ];
 
       const SECONDARY_WEAPONS = [
-        { id: 'classic', slotType: 'secondary', name: '클래식 (CLASSIC)', sub: '전술 권총 · 균형 잡힌 보조화기', damage: 26, headMult: 2.8, fireRate: 0.16, magSize: 12, reloadTime: 1.1, spread: 0.014, pellets: 1, auto: false, color: 0x34d399, range: 95, stats: { dmg: 55, rof: 68, acc: 80 } },
-        { id: 'shorty', slotType: 'secondary', name: '쇼티 (SHORTY)', sub: '더블배럴 · 초근접 한방 산탄', damage: 16, headMult: 1.5, fireRate: 0.32, magSize: 2, reloadTime: 1.25, spread: 0.075, pellets: 9, auto: false, color: 0xfbbf24, range: 32, stats: { dmg: 95, rof: 55, acc: 38 } },
-        { id: 'frenzy', slotType: 'secondary', name: '프렌지 (FRENZY)', sub: '기관권총 · 전자동 연사 피스톨', damage: 22, headMult: 2.4, fireRate: 0.095, magSize: 13, reloadTime: 1.15, spread: 0.022, pellets: 1, auto: true, color: 0x10b981, range: 80, stats: { dmg: 52, rof: 90, acc: 72 } },
-        { id: 'ghost', slotType: 'secondary', name: '고스트 (GHOST)', sub: '소음 권총 · 높은 명중률', damage: 30, headMult: 3.4, fireRate: 0.15, magSize: 15, reloadTime: 1.1, spread: 0.008, pellets: 1, auto: false, color: 0x38bdf8, range: 115, stats: { dmg: 68, rof: 72, acc: 92 } },
-        { id: 'sheriff', slotType: 'secondary', name: '셰리프 (SHERIFF)', sub: '대구경 리볼버 · 헤드 원샷', damage: 55, headMult: 2.9, fireRate: 0.34, magSize: 6, reloadTime: 1.45, spread: 0.006, pellets: 1, auto: false, color: 0xf59e0b, range: 130, stats: { dmg: 92, rof: 45, acc: 90 } }
+        {
+          id: 'classic', slotType: 'secondary', name: '클래식 (CLASSIC)', sub: '전술 권총 · 균형 잡힌 보조화기',
+          skinName: '스펙트럼 웨이브', skinBadgeClass: 'bg-sky-500/25 border-sky-400 text-sky-200',
+          bodyColor: 0xf1f5f9, metalColor: 0x1e293b, accentColor: 0x0ea5e9, glowColor: 0x38bdf8,
+          damage: 26, headMult: 2.8, fireRate: 0.16, magSize: 12, reloadTime: 1.1, spread: 0.014, pellets: 1, auto: false, color: 0x38bdf8, range: 95,
+          stats: { dmg: 55, rof: 68, acc: 80 }
+        },
+        {
+          id: 'shorty', slotType: 'secondary', name: '쇼티 (SHORTY)', sub: '더블배럴 · 초근접 한방 산탄',
+          skinName: '러스틱 더블배럴', skinBadgeClass: 'bg-amber-600/30 border-amber-400 text-amber-200',
+          bodyColor: 0x7c2d12, metalColor: 0x334155, accentColor: 0xb45309, glowColor: 0xf59e0b, woodStock: true,
+          damage: 16, headMult: 1.5, fireRate: 0.32, magSize: 2, reloadTime: 1.25, spread: 0.075, pellets: 9, auto: false, color: 0xf59e0b, range: 32,
+          stats: { dmg: 95, rof: 55, acc: 38 }
+        },
+        {
+          id: 'frenzy', slotType: 'secondary', name: '프렌지 (FRENZY)', sub: '기관권총 · 전자동 연사 피스톨',
+          skinName: '블레이즈 코브라', skinBadgeClass: 'bg-orange-500/25 border-orange-400 text-orange-200',
+          bodyColor: 0xea580c, metalColor: 0x18181b, accentColor: 0xfacc15, glowColor: 0xfb923c,
+          damage: 22, headMult: 2.4, fireRate: 0.095, magSize: 13, reloadTime: 1.15, spread: 0.022, pellets: 1, auto: true, color: 0xfb923c, range: 80,
+          stats: { dmg: 52, rof: 90, acc: 72 }
+        },
+        {
+          id: 'ghost', slotType: 'secondary', name: '고스트 (GHOST)', sub: '소음 권총 · 높은 명중률',
+          skinName: '사이버 스텔스', skinBadgeClass: 'bg-emerald-500/25 border-emerald-400 text-emerald-200',
+          bodyColor: 0x0f172a, metalColor: 0x020617, accentColor: 0x10b981, glowColor: 0x34d399,
+          damage: 30, headMult: 3.4, fireRate: 0.15, magSize: 15, reloadTime: 1.1, spread: 0.008, pellets: 1, auto: false, color: 0x10b981, range: 115,
+          stats: { dmg: 68, rof: 72, acc: 92 }
+        },
+        {
+          id: 'sheriff', slotType: 'secondary', name: '셰리프 (SHERIFF)', sub: '대구경 리볼버 · 헤드 원샷',
+          skinName: '황야의 무법자', skinBadgeClass: 'bg-yellow-500/25 border-yellow-300 text-yellow-200',
+          bodyColor: 0xd97706, metalColor: 0x451a03, accentColor: 0xfef08a, glowColor: 0xfbbf24, woodStock: true,
+          damage: 55, headMult: 2.9, fireRate: 0.34, magSize: 6, reloadTime: 1.45, spread: 0.006, pellets: 1, auto: false, color: 0xfbbf24, range: 130,
+          stats: { dmg: 92, rof: 45, acc: 90 }
+        }
       ];
 
       const MELEE_KARAMBIT = {
@@ -663,6 +736,12 @@
         slotType: 'melee',
         name: '카람빗 (KARAMBIT)',
         sub: '전술 곡도 · 초고속 근접 베기',
+        skinName: '챔피언스 에메랄드',
+        skinBadgeClass: 'bg-emerald-500/25 border-emerald-400 text-emerald-200',
+        bodyColor: 0x064e3b,
+        metalColor: 0x0f172a,
+        accentColor: 0xfbbf24,
+        glowColor: 0x10b981,
         damage: 85,
         headMult: 1.8,
         fireRate: 0.32,
@@ -679,9 +758,9 @@
 
       const ALL_WEAPONS = [...PRIMARY_WEAPONS, ...SECONDARY_WEAPONS, MELEE_KARAMBIT];
 
-      // ==========================================================================
+      // ========================================================================
       // 4. GAME STATE & PLAYER OBJECT
-      // ==========================================================================
+      // ========================================================================
       const state = {
         phase: 'menu', // 'menu' | 'playing' | 'round_end'
         gameMode: 'bot', // 'bot' | 'pvp'
@@ -705,7 +784,6 @@
         pointerLockIgnoreUntil: 0,
         spectateIndex: 0,
         spectateYawOffset: 0,
-        // Multiplayer PvP state
         roomCode: '',
         pvpRole: null,
         pvpChannel: null,
@@ -744,9 +822,9 @@
         aimingAtEnemy: false
       };
 
-      // ==========================================================================
-      // 5. THREE.JS SCENE & 2-STORY (1F + 2F) VALORANT TDM SKYSCRAPER ARENA
-      // ==========================================================================
+      // ========================================================================
+      // 5. THREE.JS SCENE & FIRST-PERSON RIGHT-HAND REALISTIC WEAPON VIEWMODEL
+      // ========================================================================
       const canvas = document.getElementById('game-canvas');
       let renderer;
       try {
@@ -758,18 +836,16 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x5c8dc4);
-      scene.fog = new THREE.FogExp2(0x7ba4d4, 0.0022);
+      scene.background = new THREE.Color(0x7ec0ee);
+      scene.fog = new THREE.FogExp2(0xbfdcf5, 0.0020);
 
       const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 520);
       camera.rotation.order = 'YXZ';
       scene.add(camera);
 
-      // ==========================================================================
-      // 5B. FIRST-PERSON RIGHT-HAND WEAPON VIEWMODEL (ATTACHED TO CAMERA)
-      // ==========================================================================
+      // First-Person Right-Hand Weapon Viewmodel
       const viewmodelGroup = new THREE.Group();
-      viewmodelGroup.position.set(0.30, -0.26, -0.48);
+      viewmodelGroup.position.set(0.28, -0.24, -0.44);
       camera.add(viewmodelGroup);
 
       let currentViewmodelWeaponId = '';
@@ -778,6 +854,51 @@
       let viewmodelBobTime = 0;
       let muzzleFlashTimer = 0;
       let muzzleFlashMesh = null;
+      let viewmodelBoltMesh = null;
+      let viewmodelBoltBaseZ = 0;
+
+      function createGunSkinPatternTexture(wObj) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+
+        const baseHex = '#' + (wObj.bodyColor || 0x334155).toString(16).padStart(6, '0');
+        const accentHex = '#' + (wObj.accentColor || 0x38bdf8).toString(16).padStart(6, '0');
+        const glowHex = '#' + (wObj.glowColor || 0x38bdf8).toString(16).padStart(6, '0');
+
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 256, 128);
+
+        if (wObj.woodStock) {
+          ctx.strokeStyle = 'rgba(25, 10, 4, 0.35)';
+          ctx.lineWidth = 3;
+          for (let y = 6; y < 128; y += 9) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.bezierCurveTo(85, y + 5, 170, y - 5, 256, y);
+            ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = accentHex;
+          ctx.beginPath();
+          ctx.moveTo(24, 0);
+          ctx.lineTo(68, 0);
+          ctx.lineTo(38, 128);
+          ctx.lineTo(-6, 128);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = glowHex;
+          ctx.fillRect(0, 56, 256, 8);
+
+          ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(8, 8, 240, 112);
+        }
+
+        return new THREE.CanvasTexture(c);
+      }
 
       function rebuildRightHandViewmodel(weaponId) {
         if (currentViewmodelWeaponId === weaponId && viewmodelGroup.children.length > 0) return;
@@ -787,50 +908,91 @@
           viewmodelGroup.remove(viewmodelGroup.children[0]);
         }
         muzzleFlashMesh = null;
+        viewmodelBoltMesh = null;
 
         const wObj = ALL_WEAPONS.find(x => x.id === weaponId) || PRIMARY_WEAPONS[0];
-        const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
-        const gloveMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
-        const gunDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.75 });
-        const gunBodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.32, metalness: 0.65 });
-        const accentMat = new THREE.MeshStandardMaterial({
-          color: wObj.color || 0x38bdf8,
-          emissive: wObj.color || 0x38bdf8,
-          emissiveIntensity: 0.35,
-          roughness: 0.25
+        const skinTex = createGunSkinPatternTexture(wObj);
+
+        const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72 });
+        const gloveMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.52, metalness: 0.15 });
+        const knucklePadMat = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.35, metalness: 0.5 });
+
+        const receiverMat = new THREE.MeshStandardMaterial({
+          map: skinTex,
+          roughness: wObj.woodStock ? 0.55 : 0.28,
+          metalness: wObj.woodStock ? 0.15 : 0.62
+        });
+        const darkSteelMat = new THREE.MeshStandardMaterial({
+          color: wObj.metalColor || 0x0f172a,
+          roughness: 0.32,
+          metalness: 0.85
+        });
+        const chromeBoltMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          roughness: 0.2,
+          metalness: 0.92
+        });
+        const accentTrimMat = new THREE.MeshStandardMaterial({
+          color: wObj.accentColor || 0xfbbf24,
+          roughness: 0.25,
+          metalness: 0.75
+        });
+        const energyGlowMat = new THREE.MeshBasicMaterial({
+          color: wObj.glowColor || 0x38bdf8
         });
 
-        // Right Forearm & Gloved Hand
-        const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.34), sleeveMat);
-        rightArm.position.set(0.04, -0.09, 0.22);
-        rightArm.rotation.set(0.22, -0.18, 0);
-        viewmodelGroup.add(rightArm);
+        // Right Forearm, Gloved Palm & Articulated Fingers
+        const rightForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 0.34, 12), sleeveMat);
+        rightForearm.rotation.set(Math.PI / 2 - 0.24, 0, -0.18);
+        rightForearm.position.set(0.045, -0.095, 0.21);
+        viewmodelGroup.add(rightForearm);
 
-        const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.082, 0.095), gloveMat);
-        rightHand.position.set(0.005, -0.045, 0.06);
-        viewmodelGroup.add(rightHand);
+        const rightPalm = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.072, 0.088), gloveMat);
+        rightPalm.position.set(0.008, -0.048, 0.058);
+        viewmodelGroup.add(rightPalm);
 
+        const knuckles = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.018, 0.052), knucklePadMat);
+        knuckles.position.set(0.008, -0.014, 0.045);
+        viewmodelGroup.add(knuckles);
+
+        for (let f = 0; f < 3; f++) {
+          const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.054, 8), gloveMat);
+          finger.rotation.z = Math.PI / 2;
+          finger.position.set(0.0, -0.048 - f * 0.019, 0.025 + f * 0.006);
+          viewmodelGroup.add(finger);
+        }
+
+        // Karambit Melee Curved Claw Knife
         if (weaponId === 'karambit') {
-          // Karambit Tactical Curved Claw Knife in Right Hand
-          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.034, 0.12), gunDarkMat);
-          handle.position.set(0, 0.0, -0.01);
-          handle.rotation.x = -0.25;
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.125), darkSteelMat);
+          handle.position.set(0, -0.005, -0.005);
+          handle.rotation.x = -0.22;
           viewmodelGroup.add(handle);
 
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.005, 8, 16), accentMat);
-          ring.position.set(0, -0.015, 0.055);
-          ring.rotation.y = Math.PI / 2;
-          viewmodelGroup.add(ring);
+          const goldRing = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0055, 10, 20), accentTrimMat);
+          goldRing.position.set(0, -0.018, 0.062);
+          goldRing.rotation.y = Math.PI / 2;
+          viewmodelGroup.add(goldRing);
 
-          const blade1 = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.026, 0.09), accentMat);
-          blade1.position.set(0, 0.025, -0.095);
-          blade1.rotation.x = 0.35;
-          viewmodelGroup.add(blade1);
+          const bladeSeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.026, 0.088), receiverMat);
+          bladeSeg1.position.set(0, 0.022, -0.09);
+          bladeSeg1.rotation.x = 0.32;
+          viewmodelGroup.add(bladeSeg1);
 
-          const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.08), accentMat);
-          blade2.position.set(0, 0.058, -0.155);
-          blade2.rotation.x = 0.78;
-          viewmodelGroup.add(blade2);
+          const bladeEdge1 = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.006, 0.088), energyGlowMat);
+          bladeEdge1.position.set(0, 0.035, -0.092);
+          bladeEdge1.rotation.x = 0.32;
+          viewmodelGroup.add(bladeEdge1);
+
+          const bladeSeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.02, 0.082), receiverMat);
+          bladeSeg2.position.set(0, 0.056, -0.152);
+          bladeSeg2.rotation.x = 0.78;
+          viewmodelGroup.add(bladeSeg2);
+
+          const bladeEdge2 = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.005, 0.082), energyGlowMat);
+          bladeEdge2.position.set(0, 0.066, -0.156);
+          bladeEdge2.rotation.x = 0.78;
+          viewmodelGroup.add(bladeEdge2);
           return;
         }
 
@@ -839,99 +1001,266 @@
         const isShotgun = ['judge', 'shorty'].includes(weaponId);
         const isHeavy = weaponId === 'odin';
 
-        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.11, 0.055), gunDarkMat);
-        grip.position.set(0, -0.055, 0.05);
-        grip.rotation.x = 0.25;
+        const gripMat = wObj.woodStock ? receiverMat : darkSteelMat;
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.115, 0.052), gripMat);
+        grip.position.set(0, -0.058, 0.048);
+        grip.rotation.x = 0.26;
         viewmodelGroup.add(grip);
 
+        const triggerGuard = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0035, 8, 16, Math.PI * 1.2), darkSteelMat);
+        triggerGuard.rotation.y = Math.PI / 2;
+        triggerGuard.rotation.z = Math.PI;
+        triggerGuard.position.set(0, -0.022, 0.002);
+        viewmodelGroup.add(triggerGuard);
+
         if (isPistol) {
-          const slideLen = weaponId === 'sheriff' ? 0.24 : 0.21;
-          const slide = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.052, slideLen), gunBodyMat);
-          slide.position.set(0, 0.012, -0.03);
+          if (weaponId === 'shorty') {
+            const breakAction = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.044, 0.075), darkSteelMat);
+            breakAction.position.set(0, 0.006, 0.005);
+            viewmodelGroup.add(breakAction);
+
+            const leftBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.21, 14), darkSteelMat);
+            leftBarrel.rotation.x = Math.PI / 2;
+            leftBarrel.position.set(-0.013, 0.014, -0.12);
+            viewmodelGroup.add(leftBarrel);
+
+            const rightBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.21, 14), darkSteelMat);
+            rightBarrel.rotation.x = Math.PI / 2;
+            rightBarrel.position.set(0.013, 0.014, -0.12);
+            viewmodelGroup.add(rightBarrel);
+
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.007, 0.20), accentTrimMat);
+            rib.position.set(0, 0.027, -0.12);
+            viewmodelGroup.add(rib);
+
+            const flash = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.048, 0),
+              new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 })
+            );
+            flash.position.set(0, 0.014, -0.24);
+            flash.visible = false;
+            viewmodelGroup.add(flash);
+            muzzleFlashMesh = flash;
+            return;
+          }
+
+          if (weaponId === 'sheriff') {
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.052, 0.11), darkSteelMat);
+            frame.position.set(0, 0.012, 0.005);
+            viewmodelGroup.add(frame);
+
+            const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.056, 16), receiverMat);
+            cylinder.rotation.x = Math.PI / 2;
+            cylinder.position.set(0, 0.012, -0.005);
+            viewmodelGroup.add(cylinder);
+
+            const hexBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.165, 6), receiverMat);
+            hexBarrel.rotation.x = Math.PI / 2;
+            hexBarrel.position.set(0, 0.021, -0.115);
+            viewmodelGroup.add(hexBarrel);
+
+            const underLug = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.145, 10), darkSteelMat);
+            underLug.rotation.x = Math.PI / 2;
+            underLug.position.set(0, 0.004, -0.105);
+            viewmodelGroup.add(underLug);
+
+            const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.011, 0.018), energyGlowMat);
+            frontSight.position.set(0, 0.038, -0.185);
+            viewmodelGroup.add(frontSight);
+
+            const flash = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.044, 0),
+              new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 })
+            );
+            flash.position.set(0, 0.021, -0.215);
+            flash.visible = false;
+            viewmodelGroup.add(flash);
+            muzzleFlashMesh = flash;
+            return;
+          }
+
+          const slideLen = 0.215;
+          const lowerFrame = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.022, slideLen - 0.01), darkSteelMat);
+          lowerFrame.position.set(0, -0.004, -0.032);
+          viewmodelGroup.add(lowerFrame);
+
+          const slide = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.034, slideLen), receiverMat);
+          slide.position.set(0, 0.022, -0.032);
           viewmodelGroup.add(slide);
+          viewmodelBoltMesh = slide;
+          viewmodelBoltBaseZ = -0.032;
 
-          const topStripe = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, slideLen - 0.02), accentMat);
-          topStripe.position.set(0, 0.04, -0.03);
-          viewmodelGroup.add(topStripe);
+          const rearSight = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.009, 0.014), darkSteelMat);
+          rearSight.position.set(0, 0.042, 0.058);
+          viewmodelGroup.add(rearSight);
 
-          let muzzleZ = -0.145;
+          const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.010, 0.016), energyGlowMat);
+          frontSight.position.set(0, 0.042, -0.125);
+          viewmodelGroup.add(frontSight);
+
+          if (weaponId === 'frenzy') {
+            const extMag = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.085, 0.036), darkSteelMat);
+            extMag.position.set(0, -0.115, 0.062);
+            extMag.rotation.x = 0.26;
+            viewmodelGroup.add(extMag);
+          }
+
+          let muzzleZ = -0.155;
           if (weaponId === 'ghost') {
-            const silencer = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 12), gunDarkMat);
+            const silencer = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.145, 16), darkSteelMat);
             silencer.rotation.x = Math.PI / 2;
-            silencer.position.set(0, 0.012, -0.20);
+            silencer.position.set(0, 0.018, -0.208);
             viewmodelGroup.add(silencer);
-            muzzleZ = -0.275;
-          } else if (weaponId === 'sheriff') {
-            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.055, 12), gunDarkMat);
-            cyl.rotation.x = Math.PI / 2;
-            cyl.position.set(0, 0.008, -0.01);
-            viewmodelGroup.add(cyl);
-            muzzleZ = -0.16;
+
+            const silencerRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0168, 0.0168, 0.014, 16), energyGlowMat);
+            silencerRing.rotation.x = Math.PI / 2;
+            silencerRing.position.set(0, 0.018, -0.268);
+            viewmodelGroup.add(silencerRing);
+            muzzleZ = -0.295;
           }
 
           const flash = new THREE.Mesh(
             new THREE.OctahedronGeometry(0.038, 0),
             new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
           );
-          flash.position.set(0, 0.012, muzzleZ);
+          flash.position.set(0, 0.018, muzzleZ);
           flash.visible = false;
           viewmodelGroup.add(flash);
           muzzleFlashMesh = flash;
           return;
         }
 
-        // Primary Rifle / SMG / Sniper / Shotgun / LMG
-        const bodyLen = isSniper ? 0.42 : (isHeavy ? 0.38 : 0.32);
-        const bodyH = isHeavy ? 0.088 : 0.068;
-        const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.054, bodyH, bodyLen), gunBodyMat);
-        receiver.position.set(0, 0.012, -0.08);
-        viewmodelGroup.add(receiver);
+        // Primary Rifles / SMGs / Snipers / Shotgun / Heavy LMG
+        const bodyLen = isSniper ? 0.40 : (isHeavy ? 0.36 : 0.30);
+        const bodyH = isHeavy ? 0.084 : 0.064;
 
-        const railAccent = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.01, bodyLen - 0.04), accentMat);
-        railAccent.position.set(0, 0.012 + bodyH / 2 + 0.005, -0.08);
-        viewmodelGroup.add(railAccent);
+        const stock = new THREE.Mesh(
+          new THREE.BoxGeometry(0.038, 0.072, 0.16),
+          wObj.woodStock ? receiverMat : darkSteelMat
+        );
+        stock.position.set(0, -0.008, 0.14);
+        viewmodelGroup.add(stock);
 
-        const supportHand = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.065, 0.085), gloveMat);
-        supportHand.position.set(-0.02, -0.035, -0.16);
+        const cheekRest = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.024, 0.11), accentTrimMat);
+        cheekRest.position.set(0, 0.028, 0.13);
+        viewmodelGroup.add(cheekRest);
+
+        const upperReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.052, bodyH * 0.58, bodyLen), receiverMat);
+        upperReceiver.position.set(0, 0.022, -0.07);
+        viewmodelGroup.add(upperReceiver);
+
+        const lowerReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.048, bodyH * 0.48, bodyLen * 0.72), darkSteelMat);
+        lowerReceiver.position.set(0, -0.012, -0.035);
+        viewmodelGroup.add(lowerReceiver);
+
+        const boltCarrier = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.018, 0.075), chromeBoltMat);
+        boltCarrier.position.set(0.003, 0.022, -0.035);
+        viewmodelGroup.add(boltCarrier);
+        viewmodelBoltMesh = boltCarrier;
+        viewmodelBoltBaseZ = -0.035;
+
+        const railY = 0.022 + (bodyH * 0.58) / 2 + 0.005;
+        for (let rz = 0.05; rz >= -0.07 - bodyLen / 2 + 0.02; rz -= 0.024) {
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.008, 0.012), darkSteelMat);
+          tooth.position.set(0, railY, rz);
+          viewmodelGroup.add(tooth);
+        }
+
+        const supportHand = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.058, 0.082), gloveMat);
+        supportHand.position.set(-0.018, -0.034, -0.165);
         viewmodelGroup.add(supportHand);
 
         if (isHeavy || weaponId === 'judge') {
-          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.075, 14), gunDarkMat);
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.078, 18), darkSteelMat);
           drum.rotation.z = Math.PI / 2;
-          drum.position.set(0, -0.065, -0.06);
+          drum.position.set(0, -0.068, -0.055);
           viewmodelGroup.add(drum);
+
+          const drumCap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.082, 16), accentTrimMat);
+          drumCap.rotation.z = Math.PI / 2;
+          drumCap.position.set(0, -0.068, -0.055);
+          viewmodelGroup.add(drumCap);
+
+          if (isHeavy) {
+            for (let b = 0; b < 4; b++) {
+              const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.028, 8), accentTrimMat);
+              shell.rotation.z = Math.PI / 2;
+              shell.position.set(-0.034, -0.025 + b * 0.011, -0.048);
+              viewmodelGroup.add(shell);
+            }
+          }
         } else {
-          const mag = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.13, 0.055), gunDarkMat);
-          mag.position.set(0, -0.075, -0.07);
-          mag.rotation.x = -0.18;
+          const magW = isSniper ? 0.036 : 0.032;
+          const magH = isSniper ? 0.085 : 0.135;
+          const mag = new THREE.Mesh(new THREE.BoxGeometry(magW, magH, 0.054), darkSteelMat);
+          mag.position.set(0, -0.072, -0.075);
+          mag.rotation.x = -0.22;
           viewmodelGroup.add(mag);
+
+          const magStripe = new THREE.Mesh(new THREE.BoxGeometry(magW + 0.002, 0.014, 0.056), accentTrimMat);
+          magStripe.position.set(0, -0.105, -0.082);
+          magStripe.rotation.x = -0.22;
+          viewmodelGroup.add(magStripe);
         }
 
         if (isSniper) {
-          const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.22, 14), gunDarkMat);
-          scope.rotation.x = Math.PI / 2;
-          scope.position.set(0, 0.074, -0.06);
-          viewmodelGroup.add(scope);
+          const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.22, 16), darkSteelMat);
+          scopeTube.rotation.x = Math.PI / 2;
+          scopeTube.position.set(0, railY + 0.028, -0.055);
+          viewmodelGroup.add(scopeTube);
+
+          const scopeBell = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.022, 0.065, 16), receiverMat);
+          scopeBell.rotation.x = Math.PI / 2;
+          scopeBell.position.set(0, railY + 0.028, -0.155);
+          viewmodelGroup.add(scopeBell);
+
+          const scopeLens = new THREE.Mesh(new THREE.CircleGeometry(0.023, 16), energyGlowMat);
+          scopeLens.position.set(0, railY + 0.028, -0.188);
+          scopeLens.rotation.y = Math.PI;
+          viewmodelGroup.add(scopeLens);
         } else {
-          const holo = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.032, 0.055), gunDarkMat);
-          holo.position.set(0, 0.062, -0.04);
-          viewmodelGroup.add(holo);
+          const holoHousing = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.030, 0.058), darkSteelMat);
+          holoHousing.position.set(0, railY + 0.018, -0.035);
+          viewmodelGroup.add(holoHousing);
+
+          const holoGlass = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.028, 0.020),
+            new THREE.MeshBasicMaterial({ color: wObj.glowColor || 0x38bdf8, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+          );
+          holoGlass.position.set(0, railY + 0.020, -0.035);
+          viewmodelGroup.add(holoGlass);
+
+          const reticleDot = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 8), energyGlowMat);
+          reticleDot.position.set(0, railY + 0.020, -0.035);
+          viewmodelGroup.add(reticleDot);
         }
 
-        const barrelLen = isSniper ? 0.28 : (isShotgun ? 0.14 : 0.18);
-        const barrelRadius = isShotgun ? 0.019 : (weaponId === 'phantom' || weaponId === 'spectre' ? 0.018 : 0.012);
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(barrelRadius, barrelRadius, barrelLen, 12), gunDarkMat);
+        const handguardLen = isSniper ? 0.16 : 0.14;
+        const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.048, handguardLen), receiverMat);
+        const hgZ = -0.07 - bodyLen / 2 - handguardLen / 2 + 0.01;
+        handguard.position.set(0, 0.016, hgZ);
+        viewmodelGroup.add(handguard);
+
+        const barrelLen = isSniper ? 0.22 : (isShotgun ? 0.10 : 0.14);
+        const barrelRadius = isShotgun ? 0.018 : (weaponId === 'phantom' || weaponId === 'spectre' ? 0.017 : 0.011);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(barrelRadius, barrelRadius, barrelLen, 14), darkSteelMat);
         barrel.rotation.x = Math.PI / 2;
-        const barrelZ = -0.08 - bodyLen / 2 - barrelLen / 2 + 0.02;
-        barrel.position.set(0, 0.016, barrelZ);
+        const barrelZ = hgZ - handguardLen / 2 - barrelLen / 2 + 0.01;
+        barrel.position.set(0, 0.018, barrelZ);
         viewmodelGroup.add(barrel);
 
-        const muzzleZ = barrelZ - barrelLen / 2 - 0.02;
+        const muzzleBrake = new THREE.Mesh(new THREE.CylinderGeometry(barrelRadius * 1.35, barrelRadius * 1.35, 0.038, 12), accentTrimMat);
+        muzzleBrake.rotation.x = Math.PI / 2;
+        const brakeZ = barrelZ - barrelLen / 2 - 0.015;
+        muzzleBrake.position.set(0, 0.018, brakeZ);
+        viewmodelGroup.add(muzzleBrake);
+
+        const muzzleZ = brakeZ - 0.032;
         const flash = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.052, 0),
           new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 })
         );
-        flash.position.set(0, 0.016, muzzleZ);
+        flash.position.set(0, 0.018, muzzleZ);
         flash.visible = false;
         viewmodelGroup.add(flash);
         muzzleFlashMesh = flash;
@@ -956,11 +1285,11 @@
       syncRendererSize();
       window.addEventListener('resize', syncRendererSize);
 
-      // Lighting
-      const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x334155, 1.1);
+      // Lighting (Warm Sunlit Countryside Barn Atmosphere)
+      const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x5c3a21, 1.15);
       scene.add(hemiLight);
 
-      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+      const dirLight = new THREE.DirectionalLight(0xfff7ed, 1.35);
       dirLight.position.set(55, 85, 45);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.width = 2048;
@@ -974,15 +1303,17 @@
       dirLight.shadow.camera.bottom = -d;
       scene.add(dirLight);
 
-      const southIndoorLight = new THREE.PointLight(0xe0f2fe, 0.85, 100);
-      southIndoorLight.position.set(0, 8.5, 36);
+      const southIndoorLight = new THREE.PointLight(0xfef3c7, 0.95, 105);
+      southIndoorLight.position.set(0, 8.8, 34);
       scene.add(southIndoorLight);
 
-      const northIndoorLight = new THREE.PointLight(0xe0f2fe, 0.85, 100);
-      northIndoorLight.position.set(0, 8.5, -36);
+      const northIndoorLight = new THREE.PointLight(0xfef3c7, 0.95, 105);
+      northIndoorLight.position.set(0, 8.8, -34);
       scene.add(northIndoorLight);
 
-      // Arena Geometry & Collision Boxes (1F + 2F Two-Story Layout)
+      // ========================================================================
+      // 6. 1F + 2F TWO-STORY BARN ARENA BUILDER
+      // ========================================================================
       const ARENA_HALF = 62;
       const SECOND_FLOOR_Y = 4.2;
       const colliders = [];
@@ -993,24 +1324,71 @@
       const arenaGroup = new THREE.Group();
       scene.add(arenaGroup);
 
-      function createFloorTileTexture() {
+      function createBarnWoodFloorTexture() {
         const c = document.createElement('canvas');
         c.width = 256;
         c.height = 256;
         const ctx = c.getContext('2d');
-        ctx.fillStyle = '#334155';
+        ctx.fillStyle = '#6b4226';
         ctx.fillRect(0, 0, 256, 256);
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(2, 2, 252, 252);
-        ctx.fillStyle = '#3b4a61';
-        ctx.fillRect(10, 10, 112, 112);
-        ctx.fillRect(134, 134, 112, 112);
+
+        const plankH = 32;
+        for (let row = 0; row < 8; row++) {
+          ctx.fillStyle = row % 2 === 0 ? '#74482a' : '#5e381e';
+          ctx.fillRect(0, row * plankH + 1, 256, plankH - 2);
+          ctx.fillStyle = '#3d2210';
+          ctx.fillRect(0, row * plankH, 256, 2);
+        }
         const tex = new THREE.CanvasTexture(c);
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(30, 30);
+        tex.repeat.set(24, 24);
         return tex;
+      }
+
+      function createRedBarnWallTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#8b2620';
+        ctx.fillRect(0, 0, 256, 256);
+
+        for (let col = 0; col < 8; col++) {
+          ctx.fillStyle = col % 2 === 0 ? '#962b24' : '#7d201a';
+          ctx.fillRect(col * 32 + 2, 0, 28, 256);
+          ctx.fillStyle = '#52130f';
+          ctx.fillRect(col * 32, 0, 3, 256);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(8, 2);
+        return tex;
+      }
+
+      function createHayBaleTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(0, 0, 128, 128);
+
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 60; i++) {
+          const y = (i * 17) % 128;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(128, y + ((i % 3) - 1) * 4);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(28, 0, 5, 128);
+        ctx.fillRect(95, 0, 5, 128);
+
+        return new THREE.CanvasTexture(c);
       }
 
       function addArenaBox(w, h, d, x, y, z, mat, isSolid = true) {
@@ -1061,10 +1439,10 @@
         rampMesh.receiveShadow = true;
         arenaGroup.add(rampMesh);
 
-        const railMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.3, metalness: 0.6 });
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
         for (const side of [-1, 1]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, hyp), railMat);
-          rail.position.set(centerX + side * (width / 2 - 0.12), (yStart + yEnd) / 2 + 0.45, (zStart + zEnd) / 2);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, hyp), railMat);
+          rail.position.set(centerX + side * (width / 2 - 0.12), (yStart + yEnd) / 2 + 0.48, (zStart + zEnd) / 2);
           rail.rotation.x = -angle;
           arenaGroup.add(rail);
         }
@@ -1079,79 +1457,66 @@
         });
       }
 
-      function buildCitySkylineBelow() {
-        const cityGroup = new THREE.Group();
-        const GROUND_Y = -135;
+      function buildCountrysideExterior() {
+        const exteriorGroup = new THREE.Group();
+        const GRASS_Y = -0.8;
 
-        const groundMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(780, 780),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+        const grassMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(820, 820),
+          new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.92 })
         );
-        groundMesh.rotation.x = -Math.PI / 2;
-        groundMesh.position.y = GROUND_Y;
-        cityGroup.add(groundMesh);
+        grassMesh.rotation.x = -Math.PI / 2;
+        grassMesh.position.y = GRASS_Y;
+        exteriorGroup.add(grassMesh);
 
-        const roadMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
-        for (let i = -3; i <= 3; i++) {
-          const roadX = new THREE.Mesh(new THREE.PlaneGeometry(14, 740), roadMat);
-          roadX.rotation.x = -Math.PI / 2;
-          roadX.position.set(i * 95, GROUND_Y + 0.2, 0);
-          cityGroup.add(roadX);
+        const siloBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(8.5, 8.5, 28, 24),
+          new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.35, metalness: 0.65 })
+        );
+        siloBody.position.set(82, 13, -18);
+        exteriorGroup.add(siloBody);
 
-          const roadZ = new THREE.Mesh(new THREE.PlaneGeometry(740, 14), roadMat);
-          roadZ.rotation.x = -Math.PI / 2;
-          roadZ.position.set(0, GROUND_Y + 0.2, i * 95);
-          cityGroup.add(roadZ);
-        }
+        const siloDome = new THREE.Mesh(
+          new THREE.SphereGeometry(8.5, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+          new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4, metalness: 0.3 })
+        );
+        siloDome.position.set(82, 27, -18);
+        exteriorGroup.add(siloDome);
 
-        const bldgMats = [
-          new THREE.MeshStandardMaterial({ color: 0x263549, roughness: 0.4, metalness: 0.5 }),
-          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.6 }),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 })
-        ];
-        const windowGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const fenceMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.8 });
 
-        let seed = 42;
-        const rand = () => {
-          seed = (seed * 16807) % 2147483647;
-          return (seed - 1) / 2147483646;
-        };
-
-        for (let gx = -3; gx <= 3; gx++) {
-          for (let gz = -3; gz <= 3; gz++) {
-            if (Math.abs(gx) <= 1 && Math.abs(gz) <= 1) continue;
-            const bx = gx * 95 + (rand() - 0.5) * 26;
-            const bz = gz * 95 + (rand() - 0.5) * 26;
-            const bw = 24 + rand() * 20;
-            const bd = 24 + rand() * 20;
-            const bh = 65 + rand() * 115;
-
-            const bldg = new THREE.Mesh(
-              new THREE.BoxGeometry(bw, bh, bd),
-              bldgMats[Math.floor(rand() * bldgMats.length)]
-            );
-            bldg.position.set(bx, GROUND_Y + bh / 2, bz);
-            cityGroup.add(bldg);
-
-            for (let wy = 16; wy < bh - 10; wy += 18) {
-              const band = new THREE.Mesh(
-                new THREE.BoxGeometry(bw + 0.4, 2.2, bd + 0.4),
-                windowGlowMat
-              );
-              band.position.set(bx, GROUND_Y + wy, bz);
-              cityGroup.add(band);
-            }
+        for (let i = -95; i <= 95; i += 14) {
+          for (const side of [-82, 82]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 0.45), fenceMat);
+            post.position.set(i, 0.3, side);
+            exteriorGroup.add(post);
           }
         }
 
-        scene.add(cityGroup);
+        const treeCoords = [
+          [-86, -45], [-92, 12], [-84, 52],
+          [88, 38], [94, -55], [-40, -88], [45, -90], [-42, 88], [44, 90]
+        ];
+        for (const [tx, tz] of treeCoords) {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 6, 10), trunkMat);
+          trunk.position.set(tx, 2.2, tz);
+          exteriorGroup.add(trunk);
+
+          const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(4.6, 1), leafMat);
+          crown.position.set(tx, 7.2, tz);
+          exteriorGroup.add(crown);
+        }
+
+        scene.add(exteriorGroup);
       }
 
       function addTdmOrb(x, yBase, z, type) {
         const color = type === 'heal' ? 0x10b981 : 0xf59e0b;
         const pad = new THREE.Mesh(
           new THREE.CylinderGeometry(1.15, 1.3, 0.16, 20),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
+          new THREE.MeshStandardMaterial({ color: 0x451a03, metalness: 0.3, roughness: 0.6 })
         );
         pad.position.set(x, yBase + 0.08, z);
         arenaGroup.add(pad);
@@ -1166,30 +1531,39 @@
         tdmOrbs.push({ x, yBase, z, type, mesh: sphere, cooldown: 0 });
       }
 
-      function buildTwoStoryValorantTdmArena() {
-        const floorMat = new THREE.MeshStandardMaterial({
-          map: createFloorTileTexture(),
-          roughness: 0.55,
-          metalness: 0.15
+      function buildTwoStoryBarnArena() {
+        const barnFloorMat = new THREE.MeshStandardMaterial({
+          map: createBarnWoodFloorTexture(),
+          roughness: 0.68,
+          metalness: 0.08
         });
-        const secondFloorDeckMat = new THREE.MeshStandardMaterial({
-          color: 0x3b4d63,
-          roughness: 0.45,
-          metalness: 0.25
+        const hayloftDeckMat = new THREE.MeshStandardMaterial({
+          color: 0x784421,
+          roughness: 0.65,
+          metalness: 0.05
         });
-        const wallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.48, metalness: 0.25 });
-        const coverMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.52, metalness: 0.2 });
-        const radianiteMat = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.32, metalness: 0.35 });
-        const accentGoldMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.38, metalness: 0.4 });
-        const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 });
-        const glassMat = new THREE.MeshStandardMaterial({
-          color: 0xbae6fd,
-          transparent: true,
-          opacity: 0.22,
-          roughness: 0.15,
-          metalness: 0.25,
-          side: THREE.DoubleSide,
-          depthWrite: false
+        const redBarnWallMat = new THREE.MeshStandardMaterial({
+          map: createRedBarnWallTexture(),
+          roughness: 0.65,
+          metalness: 0.1
+        });
+        const hayBaleMat = new THREE.MeshStandardMaterial({
+          map: createHayBaleTexture(),
+          roughness: 0.85,
+          metalness: 0.02
+        });
+        const darkOakBeamMat = new THREE.MeshStandardMaterial({
+          color: 0x45230e,
+          roughness: 0.72,
+          metalness: 0.08
+        });
+        const whiteTrimMat = new THREE.MeshStandardMaterial({
+          color: 0xf8fafc,
+          roughness: 0.45
+        });
+        const crateWoodMat = new THREE.MeshStandardMaterial({
+          color: 0x92400e,
+          roughness: 0.6
         });
 
         const blueBarrierMat = new THREE.MeshBasicMaterial({
@@ -1207,137 +1581,153 @@
           depthWrite: false
         });
 
-        // 1F Main Floor Slab (Y = 0)
-        const floor = new THREE.Mesh(new THREE.BoxGeometry(ARENA_HALF * 2, 1.5, ARENA_HALF * 2), floorMat);
+        // 1F Rustic Timber Barn Floor (Y = 0)
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(ARENA_HALF * 2, 1.5, ARENA_HALF * 2), barnFloorMat);
         floor.position.set(0, -0.75, 0);
         floor.receiveShadow = true;
         arenaGroup.add(floor);
 
-        // High-Rise Ceiling Beams (Y = 10.6m)
-        const CEILING_Y = 10.6;
-        for (let z = -48; z <= 48; z += 24) {
-          addArenaBox(ARENA_HALF * 2, 0.65, 1.2, 0, CEILING_Y, z, frameMat, false);
-        }
-        for (let x = -48; x <= 48; x += 24) {
-          addArenaBox(1.2, 0.65, ARENA_HALF * 2, x, CEILING_Y, 0, frameMat, false);
+        // Pitched Barn Roof & Heavy Timber Rafters
+        const WALL_TOP_Y = 10.2;
+        const ROOF_PEAK_Y = 15.6;
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: 0x7f1d1d,
+          roughness: 0.55,
+          metalness: 0.25,
+          side: THREE.DoubleSide
+        });
+
+        const halfSpan = ARENA_HALF + 2;
+        const slopeRise = ROOF_PEAK_Y - WALL_TOP_Y;
+        const slopeLen = Math.hypot(halfSpan, slopeRise);
+        const slopeAngle = Math.atan2(slopeRise, halfSpan);
+
+        const leftRoof = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.5, ARENA_HALF * 2 + 4), roofMat);
+        leftRoof.position.set(-halfSpan / 2, (WALL_TOP_Y + ROOF_PEAK_Y) / 2, 0);
+        leftRoof.rotation.z = slopeAngle;
+        arenaGroup.add(leftRoof);
+
+        const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.5, ARENA_HALF * 2 + 4), roofMat);
+        rightRoof.position.set(halfSpan / 2, (WALL_TOP_Y + ROOF_PEAK_Y) / 2, 0);
+        rightRoof.rotation.z = -slopeAngle;
+        arenaGroup.add(rightRoof);
+
+        for (let z = -54; z <= 54; z += 18) {
+          addArenaBox(ARENA_HALF * 2, 0.65, 0.9, 0, WALL_TOP_Y, z, darkOakBeamMat, false);
+          addArenaBox(0.75, slopeRise, 0.75, 0, WALL_TOP_Y + slopeRise / 2, z, darkOakBeamMat, false);
         }
 
-        // Perimeter Floor-to-Ceiling Glass Windows overlooking City Skyline
+        // Red Wooden Barn Perimeter Walls with Open Hayloft Windows overlooking Countryside
         const span = ARENA_HALF * 2;
-        addArenaBox(span, CEILING_Y, 0.35, 0, CEILING_Y / 2, -ARENA_HALF, glassMat, true);
-        addArenaBox(span, CEILING_Y, 0.35, 0, CEILING_Y / 2, ARENA_HALF, glassMat, true);
-        addArenaBox(0.35, CEILING_Y, span, -ARENA_HALF, CEILING_Y / 2, 0, glassMat, true);
-        addArenaBox(0.35, CEILING_Y, span, ARENA_HALF, CEILING_Y / 2, 0, glassMat, true);
+        addArenaBox(span, 4.5, 1.4, 0, 2.25, -ARENA_HALF, redBarnWallMat, true);
+        addArenaBox(span, 2.4, 1.4, 0, 9.0, -ARENA_HALF, redBarnWallMat, true);
 
-        for (let i = -ARENA_HALF; i <= ARENA_HALF; i += 12.4) {
-          addArenaBox(0.65, CEILING_Y, 0.85, i, CEILING_Y / 2, -ARENA_HALF, frameMat, false);
-          addArenaBox(0.65, CEILING_Y, 0.85, i, CEILING_Y / 2, ARENA_HALF, frameMat, false);
-          addArenaBox(0.85, CEILING_Y, 0.65, -ARENA_HALF, CEILING_Y / 2, i, frameMat, false);
-          addArenaBox(0.85, CEILING_Y, 0.65, ARENA_HALF, CEILING_Y / 2, i, frameMat, false);
+        addArenaBox(span, 4.5, 1.4, 0, 2.25, ARENA_HALF, redBarnWallMat, true);
+        addArenaBox(span, 2.4, 1.4, 0, 9.0, ARENA_HALF, redBarnWallMat, true);
+
+        addArenaBox(1.4, 4.5, span, -ARENA_HALF, 2.25, 0, redBarnWallMat, true);
+        addArenaBox(1.4, 2.4, span, -ARENA_HALF, 9.0, 0, redBarnWallMat, true);
+
+        addArenaBox(1.4, 4.5, span, ARENA_HALF, 2.25, 0, redBarnWallMat, true);
+        addArenaBox(1.4, 2.4, span, ARENA_HALF, 9.0, 0, redBarnWallMat, true);
+
+        for (let i = -ARENA_HALF; i <= ARENA_HALF; i += 15.5) {
+          addArenaBox(0.9, WALL_TOP_Y, 1.6, i, WALL_TOP_Y / 2, -ARENA_HALF, whiteTrimMat, false);
+          addArenaBox(0.9, WALL_TOP_Y, 1.6, i, WALL_TOP_Y / 2, ARENA_HALF, whiteTrimMat, false);
+          addArenaBox(1.6, WALL_TOP_Y, 0.9, -ARENA_HALF, WALL_TOP_Y / 2, i, whiteTrimMat, false);
+          addArenaBox(1.6, WALL_TOP_Y, 0.9, ARENA_HALF, WALL_TOP_Y / 2, i, whiteTrimMat, false);
         }
 
         const WALL_H = 3.65;
         const WALL_Y = WALL_H / 2;
         const WALL_THICK = 2.6;
 
-        // 1F ENCLOSED BLUE SPAWN ROOM (SOUTH +Z: Z = +42 to +60) WITH 3 EXITS & 5-SEC BARRIERS
-        addArenaBox(18, WALL_H, WALL_THICK, -45, WALL_Y, 42, wallMat);
-        addArenaBox(14, WALL_H, WALL_THICK, -14, WALL_Y, 42, wallMat);
-        addArenaBox(14, WALL_H, WALL_THICK, 14, WALL_Y, 42, wallMat);
-        addArenaBox(18, WALL_H, WALL_THICK, 45, WALL_Y, 42, wallMat);
-        addArenaBox(WALL_THICK, WALL_H, 18, -53, WALL_Y, 51, wallMat);
-        addArenaBox(WALL_THICK, WALL_H, 18, 53, WALL_Y, 51, wallMat);
+        // 1F ENCLOSED BLUE STABLE SPAWN ROOM (SOUTH +Z: Z = +42 to +60) WITH 3 EXITS & 5-SEC BARRIERS
+        addArenaBox(18, WALL_H, WALL_THICK, -45, WALL_Y, 42, redBarnWallMat);
+        addArenaBox(14, WALL_H, WALL_THICK, -14, WALL_Y, 42, redBarnWallMat);
+        addArenaBox(14, WALL_H, WALL_THICK, 14, WALL_Y, 42, redBarnWallMat);
+        addArenaBox(18, WALL_H, WALL_THICK, 45, WALL_Y, 42, redBarnWallMat);
+        addArenaBox(WALL_THICK, WALL_H, 18, -53, WALL_Y, 51, redBarnWallMat);
+        addArenaBox(WALL_THICK, WALL_H, 18, 53, WALL_Y, 51, redBarnWallMat);
 
         addSpawnBarrier(16, WALL_H, 0.6, -28, WALL_Y, 42, blueBarrierMat);
         addSpawnBarrier(14, WALL_H, 0.6, 0, WALL_Y, 42, blueBarrierMat);
         addSpawnBarrier(16, WALL_H, 0.6, 28, WALL_Y, 42, blueBarrierMat);
 
-        // 1F ENCLOSED RED SPAWN ROOM (NORTH -Z: Z = -42 to -60) WITH 3 EXITS & 5-SEC BARRIERS
-        addArenaBox(18, WALL_H, WALL_THICK, -45, WALL_Y, -42, wallMat);
-        addArenaBox(14, WALL_H, WALL_THICK, -14, WALL_Y, -42, wallMat);
-        addArenaBox(14, WALL_H, WALL_THICK, 14, WALL_Y, -42, wallMat);
-        addArenaBox(18, WALL_H, WALL_THICK, 45, WALL_Y, -42, wallMat);
-        addArenaBox(WALL_THICK, WALL_H, 18, -53, WALL_Y, -51, wallMat);
-        addArenaBox(WALL_THICK, WALL_H, 18, 53, WALL_Y, -51, wallMat);
+        // 1F ENCLOSED RED STABLE SPAWN ROOM (NORTH -Z: Z = -42 to -60) WITH 3 EXITS & 5-SEC BARRIERS
+        addArenaBox(18, WALL_H, WALL_THICK, -45, WALL_Y, -42, redBarnWallMat);
+        addArenaBox(14, WALL_H, WALL_THICK, -14, WALL_Y, -42, redBarnWallMat);
+        addArenaBox(14, WALL_H, WALL_THICK, 14, WALL_Y, -42, redBarnWallMat);
+        addArenaBox(18, WALL_H, WALL_THICK, 45, WALL_Y, -42, redBarnWallMat);
+        addArenaBox(WALL_THICK, WALL_H, 18, -53, WALL_Y, -51, redBarnWallMat);
+        addArenaBox(WALL_THICK, WALL_H, 18, 53, WALL_Y, -51, redBarnWallMat);
 
         addSpawnBarrier(16, WALL_H, 0.6, -28, WALL_Y, -42, redBarrierMat);
         addSpawnBarrier(14, WALL_H, 0.6, 0, WALL_Y, -42, redBarrierMat);
         addSpawnBarrier(16, WALL_H, 0.6, 28, WALL_Y, -42, redBarrierMat);
 
-        // 1F CENTER MID PLAZA & RADIANITE MONUMENT
-        addArenaBox(6.4, 3.65, 6.4, 0, 1.825, 0, radianiteMat);
-        addArenaBox(4.8, 1.15, 1.8, 0, 0.575, 15, coverMat);
-        addArenaBox(4.8, 1.15, 1.8, 0, 0.575, -15, coverMat);
-        addArenaBox(2.4, 2.2, 2.4, -11, 1.1, 8, radianiteMat);
-        addArenaBox(2.4, 2.2, 2.4, 11, 1.1, -8, radianiteMat);
+        // 1F CENTER BARN HAY STACK & TACTICAL HAY BALE COVER
+        addArenaBox(6.2, 3.65, 6.2, 0, 1.825, 0, hayBaleMat);
+        addArenaBox(4.8, 1.2, 2.0, 0, 0.6, 15, hayBaleMat);
+        addArenaBox(4.8, 1.2, 2.0, 0, 0.6, -15, hayBaleMat);
+        addArenaBox(2.6, 1.25, 2.6, -11, 0.625, 8, hayBaleMat);
+        addArenaBox(2.2, 1.15, 2.2, -11, 1.825, 8, hayBaleMat);
+        addArenaBox(2.6, 1.25, 2.6, 11, 0.625, -8, hayBaleMat);
+        addArenaBox(2.2, 1.15, 2.2, 11, 1.825, -8, hayBaleMat);
 
-        // Support Columns holding up the 2F Galleries
+        // Heavy Oak Support Columns holding up the 2F Hayloft Galleries
         const colPositions = [
           [-26, 15], [-26, -15], [-48, 15], [-48, -15],
           [26, 15], [26, -15], [48, 15], [48, -15]
         ];
         for (const [cx, cz] of colPositions) {
-          addArenaBox(2.2, SECOND_FLOOR_Y - 0.55, 2.2, cx, (SECOND_FLOOR_Y - 0.55) / 2, cz, frameMat);
+          addArenaBox(2.0, SECOND_FLOOR_Y - 0.55, 2.0, cx, (SECOND_FLOOR_Y - 0.55) / 2, cz, darkOakBeamMat);
         }
 
-        // 1F Underpass Radianite Cover Boxes under West & East 2F Decks
-        addArenaBox(4.2, 2.2, 2.8, -37, 1.1, 0, radianiteMat);
-        addArenaBox(4.2, 2.2, 2.8, 37, 1.1, 0, radianiteMat);
+        // 1F Underpass Hay Cover under West & East 2F Haylofts
+        addArenaBox(4.2, 1.4, 2.6, -37, 0.7, 0, hayBaleMat);
+        addArenaBox(4.2, 1.4, 2.6, 37, 0.7, 0, hayBaleMat);
 
-        // ======================================================================
-        // 2F SECOND FLOOR GALLERIES, SKYBRIDGE & 4 STAIR RAMPS (Y = 4.2m)
-        // ======================================================================
+        // 2F HAYLOFT GALLERIES, WOODEN CATWALK & 4 STAIR RAMPS (Y = 4.2m)
         const SLAB_THICK = 0.55;
         const SLAB_CENTER_Y = SECOND_FLOOR_Y - SLAB_THICK / 2;
 
-        // West 2F Gallery Deck (X = -37, W = 26, Z = -18..+18)
-        addArenaBox(26, SLAB_THICK, 36, -37, SLAB_CENTER_Y, 0, secondFloorDeckMat);
-        // East 2F Gallery Deck (X = +37, W = 26, Z = -18..+18)
-        addArenaBox(26, SLAB_THICK, 36, 37, SLAB_CENTER_Y, 0, secondFloorDeckMat);
-        // Central 2F Skybridge connecting West & East 2F Galleries over Mid Plaza (Z = -5..+5)
-        addArenaBox(48, SLAB_THICK, 10, 0, SLAB_CENTER_Y, 0, secondFloorDeckMat);
+        addArenaBox(26, SLAB_THICK, 36, -37, SLAB_CENTER_Y, 0, hayloftDeckMat);
+        addArenaBox(26, SLAB_THICK, 36, 37, SLAB_CENTER_Y, 0, hayloftDeckMat);
+        addArenaBox(48, SLAB_THICK, 10, 0, SLAB_CENTER_Y, 0, hayloftDeckMat);
 
-        // 2F Chest-High Tactical Railings & Head-Peek Cover
-        // Inner ledges of West & East 2F Decks overlooking 1F Mid
-        addArenaBox(1.1, 1.05, 13, -24.5, SECOND_FLOOR_Y + 0.525, 11.5, coverMat);
-        addArenaBox(1.1, 1.05, 13, -24.5, SECOND_FLOOR_Y + 0.525, -11.5, coverMat);
-        addArenaBox(1.1, 1.05, 13, 24.5, SECOND_FLOOR_Y + 0.525, 11.5, coverMat);
-        addArenaBox(1.1, 1.05, 13, 24.5, SECOND_FLOOR_Y + 0.525, -11.5, coverMat);
+        addArenaBox(1.1, 1.05, 13, -24.5, SECOND_FLOOR_Y + 0.525, 11.5, darkOakBeamMat);
+        addArenaBox(1.1, 1.05, 13, -24.5, SECOND_FLOOR_Y + 0.525, -11.5, darkOakBeamMat);
+        addArenaBox(1.1, 1.05, 13, 24.5, SECOND_FLOOR_Y + 0.525, 11.5, darkOakBeamMat);
+        addArenaBox(1.1, 1.05, 13, 24.5, SECOND_FLOOR_Y + 0.525, -11.5, darkOakBeamMat);
 
-        // Skybridge Parapets (North & South edges of the 2F Skybridge)
-        addArenaBox(46, 1.0, 0.9, 0, SECOND_FLOOR_Y + 0.5, 4.55, coverMat);
-        addArenaBox(46, 1.0, 0.9, 0, SECOND_FLOOR_Y + 0.5, -4.55, coverMat);
-        // Central 2F Skybridge Radianite Cover Block
-        addArenaBox(3.4, 2.2, 3.4, 0, SECOND_FLOOR_Y + 1.1, 0, radianiteMat);
+        addArenaBox(46, 1.0, 0.85, 0, SECOND_FLOOR_Y + 0.5, 4.55, darkOakBeamMat);
+        addArenaBox(46, 1.0, 0.85, 0, SECOND_FLOOR_Y + 0.5, -4.55, darkOakBeamMat);
+        addArenaBox(3.4, 2.1, 3.4, 0, SECOND_FLOOR_Y + 1.05, 0, hayBaleMat);
 
-        // 2F Gallery Side Cover Crates
-        addArenaBox(3.6, 1.35, 2.2, -39, SECOND_FLOOR_Y + 0.675, 11, accentGoldMat);
-        addArenaBox(3.6, 1.35, 2.2, -39, SECOND_FLOOR_Y + 0.675, -11, accentGoldMat);
-        addArenaBox(3.6, 1.35, 2.2, 39, SECOND_FLOOR_Y + 0.675, 11, accentGoldMat);
-        addArenaBox(3.6, 1.35, 2.2, 39, SECOND_FLOOR_Y + 0.675, -11, accentGoldMat);
+        addArenaBox(3.6, 1.35, 2.2, -39, SECOND_FLOOR_Y + 0.675, 11, crateWoodMat);
+        addArenaBox(3.6, 1.35, 2.2, -39, SECOND_FLOOR_Y + 0.675, -11, hayBaleMat);
+        addArenaBox(3.6, 1.35, 2.2, 39, SECOND_FLOOR_Y + 0.675, 11, hayBaleMat);
+        addArenaBox(3.6, 1.35, 2.2, 39, SECOND_FLOOR_Y + 0.675, -11, crateWoodMat);
 
-        // 4 Wide Stair Ramps connecting 1F (Y = 0) <-> 2F (Y = 4.2m)
-        // Blue Side (+Z: Z = +36 up to Z = +18)
-        addStairRamp(-37, 9.5, 36, 18, 0, SECOND_FLOOR_Y, frameMat);
-        addStairRamp(37, 9.5, 36, 18, 0, SECOND_FLOOR_Y, frameMat);
-        // Red Side (-Z: Z = -36 up to Z = -18)
-        addStairRamp(-37, 9.5, -36, -18, 0, SECOND_FLOOR_Y, frameMat);
-        addStairRamp(37, 9.5, -36, -18, 0, SECOND_FLOOR_Y, frameMat);
+        addStairRamp(-37, 9.5, 36, 18, 0, SECOND_FLOOR_Y, darkOakBeamMat);
+        addStairRamp(37, 9.5, 36, 18, 0, SECOND_FLOOR_Y, darkOakBeamMat);
+        addStairRamp(-37, 9.5, -36, -18, 0, SECOND_FLOOR_Y, darkOakBeamMat);
+        addStairRamp(37, 9.5, -36, -18, 0, SECOND_FLOOR_Y, darkOakBeamMat);
 
-        // 1F & 2F VALORANT TDM RECOVERY ORBS
         addTdmOrb(-16, 0, 0, 'heal');
         addTdmOrb(16, 0, 0, 'heal');
         addTdmOrb(-42, SECOND_FLOOR_Y, 0, 'overdrive');
         addTdmOrb(42, SECOND_FLOOR_Y, 0, 'overdrive');
 
-        buildCitySkylineBelow();
+        buildCountrysideExterior();
       }
 
-      buildTwoStoryValorantTdmArena();
+      buildTwoStoryBarnArena();
 
-      // ==========================================================================
-      // 6. COLLISION, LINE OF SIGHT & SPAWN POINTS (INSIDE ENCLOSED SPAWN ROOMS)
-      // ==========================================================================
+      // ========================================================================
+      // 7. COLLISION, LINE OF SIGHT & SPAWN POINTS
+      // ========================================================================
       const BLUE_SPAWNS = [
         new THREE.Vector3(0, 0, 51),
         new THREE.Vector3(-28, 0, 51),
@@ -1352,14 +1742,13 @@
       function getFloorHeightAt(x, z, currentY) {
         let floorY = 0;
         for (const r of rampZones) {
-          if (x >= r.minX - 0.3 && x <= r.maxX + 0.3) {
+          if (x >= r.minX && x <= r.maxX) {
             const minZ = Math.min(r.zStart, r.zEnd);
             const maxZ = Math.max(r.zStart, r.zEnd);
-            if (z >= minZ - 0.3 && z <= maxZ + 0.3) {
-              const rawT = (z - r.zStart) / (r.zEnd - r.zStart);
-              const t = Math.max(0, Math.min(1, rawT));
+            if (z >= minZ && z <= maxZ) {
+              const t = (z - r.zStart) / (r.zEnd - r.zStart);
               const ry = r.yStart + t * (r.yEnd - r.yStart);
-              if (ry > floorY && currentY >= ry - 0.85) {
+              if (ry > floorY && currentY >= ry - 0.7) {
                 floorY = ry;
               }
             }
@@ -1367,7 +1756,7 @@
         }
         for (const box of colliders) {
           if (x >= box.minX - 0.35 && x <= box.maxX + 0.35 && z >= box.minZ - 0.35 && z <= box.maxZ + 0.35) {
-            if (box.maxY <= 8.5 && currentY >= box.maxY - 0.55 && box.maxY > floorY) {
+            if (box.maxY <= 8.5 && currentY >= box.maxY - 0.45 && box.maxY > floorY) {
               floorY = box.maxY;
             }
           }
@@ -1375,8 +1764,8 @@
         return floorY;
       }
 
-      function resolveHorizontalCollisions(pos, radius = 0.55, height = 1.9) {
-        const margin = ARENA_HALF - 1.2;
+      function resolveHorizontalCollisions(pos, radius = 0.55, height = 1.85) {
+        const margin = ARENA_HALF - 1.5;
         if (pos.x < -margin) pos.x = -margin;
         if (pos.x > margin) pos.x = margin;
         if (pos.z < -margin) pos.z = -margin;
@@ -1407,7 +1796,6 @@
       function rayBoxIntersectDistance(origin, dir, box, maxDist) {
         let tmin = 0;
         let tmax = maxDist;
-
         const axes = [
           ['x', box.minX, box.maxX],
           ['y', box.minY, box.maxY],
@@ -1466,9 +1854,9 @@
         return wallDist >= dist - 0.15;
       }
 
-      // ==========================================================================
-      // 7. CHARACTER MESHES, BOTS (1F + 2F PATHING), TRACERS & COMBAT
-      // ==========================================================================
+      // ========================================================================
+      // 8. CHARACTER MESHES, BOTS, TRACERS & COMBAT
+      // ========================================================================
       const bots = [];
       const tracers = [];
       const floatingBarsLayer = document.getElementById('floating-bars-layer');
@@ -1554,6 +1942,7 @@
           fireCooldown: 0.35 + Math.random() * 0.35,
           strafeDir: Math.random() < 0.5 ? 1 : -1,
           strafeTimer: 1.2 + Math.random() * 1.5,
+          laneX: Math.random() < 0.35 ? -37 : (Math.random() < 0.5 ? 37 : 0),
           stuckTimer: 0,
           lastCheckPos: spawnPos.clone(),
           mesh,
@@ -1721,7 +2110,7 @@
           }
         }
         player.reloading = false;
-        rebuildRightHandViewmodel(getCurrentWeapon().id);
+        rebuildRightHandViewmodel(state.selectedLoadout[player.slotIndex]);
         updateHUD();
       }
 
@@ -1736,7 +2125,7 @@
         player.slotIndex = slotIdx;
         player.reloading = false;
         document.getElementById('reload-badge').classList.add('hidden');
-        rebuildRightHandViewmodel(w.id);
+        rebuildRightHandViewmodel(weaponId);
         updateHUD();
       }
 
@@ -1804,6 +2193,12 @@
         player.fireCooldown = w.fireRate;
         if (!w.melee) {
           slot.ammo--;
+          viewmodelRecoil = Math.min(1.0, viewmodelRecoil + 0.65);
+          muzzleFlashTimer = 0.055;
+          if (muzzleFlashMesh) {
+            muzzleFlashMesh.visible = true;
+            muzzleFlashMesh.rotation.z = Math.random() * Math.PI * 2;
+          }
           if (slot.ammo <= 0 && slot.reserveAmmo > 0) {
             setTimeout(() => {
               if (player.alive && state.phase === 'playing') startReload();
@@ -1811,16 +2206,12 @@
           } else if (slot.ammo <= 0 && slot.reserveAmmo <= 0) {
             addKillfeedEntry('AMMO', `${w.name.split(' ')[0]} 탄약 소진! [B] 상점에서 탄약 구매 필요`, false);
           }
+        } else {
+          viewmodelSlashTimer = 0.24;
         }
 
         sound.playShoot(w.id);
         player.crosshairSpread = Math.min(26, player.crosshairSpread + (player.crouching ? 5.5 : 9));
-        if (w.melee) {
-          viewmodelSlashTimer = 0.26;
-        } else {
-          viewmodelRecoil = 1.0;
-          muzzleFlashTimer = 0.045;
-        }
         updateHUD();
 
         const origin = camera.position.clone();
@@ -1835,7 +2226,7 @@
           });
         }
 
-        const effectiveSpread = w.spread * (player.crouching ? 0.65 : 1.0);
+        const effectiveSpread = player.crouching ? w.spread * 0.62 : w.spread;
 
         for (let p = 0; p < w.pellets; p++) {
           const dir = baseDir.clone();
@@ -1880,7 +2271,10 @@
 
           const endPt = origin.clone().addScaledVector(dir, hitDist);
           if (!w.melee) {
-            const muzzleStart = origin.clone().addScaledVector(dir, 0.7);
+            const rightCam = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+            const muzzleStart = origin.clone()
+              .addScaledVector(dir, 0.65)
+              .addScaledVector(rightCam, 0.22);
             muzzleStart.y -= 0.18;
             spawnTracer(muzzleStart, endPt, w.color, 0.03);
           }
@@ -2022,29 +2416,6 @@
         }
       }
 
-      function getBotFloorNavigationWaypoint(botPos, targetPos) {
-        const botOn2F = botPos.y >= 2.2;
-        const targetOn2F = targetPos.y >= 2.2;
-        if (botOn2F === targetOn2F) return targetPos;
-
-        const sideX = botPos.x >= 0 ? 37 : -37;
-        if (!botOn2F && targetOn2F) {
-          const southRampZ = 37;
-          const northRampZ = -37;
-          const useSouth = Math.abs(botPos.z - southRampZ) <= Math.abs(botPos.z - northRampZ);
-          if (useSouth) {
-            return botPos.z > 24 ? new THREE.Vector3(sideX, 0, 22) : new THREE.Vector3(sideX, SECOND_FLOOR_Y, 16);
-          } else {
-            return botPos.z < -24 ? new THREE.Vector3(sideX, 0, -22) : new THREE.Vector3(sideX, SECOND_FLOOR_Y, -16);
-          }
-        } else {
-          const southExitZ = 20;
-          const northExitZ = -20;
-          const useSouth = Math.abs(botPos.z - southExitZ) <= Math.abs(botPos.z - northExitZ);
-          return new THREE.Vector3(sideX, 0, useSouth ? 38 : -38);
-        }
-      }
-
       function updateBots(dt) {
         if (state.phase !== 'playing') return;
         const isAuthority = (state.gameMode === 'bot' || state.pvpRole === 'host');
@@ -2110,19 +2481,28 @@
             const targetHead = new THREE.Vector3(targetPos.x, targetPos.y + 1.75, targetPos.z);
             const canSee = hasLineOfSight(eyeOrigin, targetChest) || hasLineOfSight(eyeOrigin, targetHead);
 
-            const navGoal = canSee ? targetPos : getBotFloorNavigationWaypoint(b.pos, targetPos);
-            const toMove = new THREE.Vector3().subVectors(navGoal, b.pos);
-            toMove.y = 0;
-            const moveDist = toMove.length();
-            if (moveDist > 0.01) toMove.divideScalar(moveDist);
-
-            const toLook = new THREE.Vector3().subVectors(canSee ? targetPos : navGoal, b.pos);
-            toLook.y = 0;
-            const horizDist = toLook.length();
-            if (horizDist > 0.01) {
-              toLook.divideScalar(horizDist);
-              b.yaw = Math.atan2(toLook.x, toLook.z);
+            let navGoal = targetPos;
+            const targetOn2F = targetPos.y > 2.2;
+            const botOn1F = b.pos.y < 2.0;
+            if (targetOn2F && botOn1F && !canSee) {
+              const rampSideX = targetPos.x < 0 ? -37 : 37;
+              const rampEntryZ = b.pos.z >= 0 ? 35 : -35;
+              if (Math.abs(b.pos.z) > 19) {
+                navGoal = new THREE.Vector3(rampSideX, 0, rampEntryZ);
+              }
             }
+
+            const toNav = new THREE.Vector3().subVectors(navGoal, b.pos);
+            toNav.y = 0;
+            const navDist = toNav.length();
+            if (navDist > 0.01) toNav.divideScalar(navDist);
+
+            const toTarget = new THREE.Vector3().subVectors(targetPos, b.pos);
+            toTarget.y = 0;
+            const horizDist = toTarget.length();
+            if (horizDist > 0.01) toTarget.divideScalar(horizDist);
+
+            b.yaw = canSee ? Math.atan2(toTarget.x, toTarget.z) : Math.atan2(toNav.x, toNav.z);
 
             b.strafeTimer -= dt;
             if (b.strafeTimer <= 0) {
@@ -2131,30 +2511,30 @@
             }
 
             const rightVec = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw));
-            const moveSpeed = 6.5;
+            const moveSpeed = 6.4;
 
             let forwardFactor = 0;
             if (!canSee) {
-              forwardFactor = 0.9;
+              forwardFactor = 0.88;
             } else if (horizDist > 22) {
               forwardFactor = 0.72;
             } else if (horizDist < 9) {
               forwardFactor = -0.45;
             }
 
-            const strafeScale = canSee ? 4.4 : 2.2;
-            const desiredVx = toMove.x * forwardFactor * moveSpeed + rightVec.x * b.strafeDir * strafeScale;
-            const desiredVz = toMove.z * forwardFactor * moveSpeed + rightVec.z * b.strafeDir * strafeScale;
+            const moveDir = canSee ? toTarget : toNav;
+            const desiredVx = moveDir.x * forwardFactor * moveSpeed + rightVec.x * b.strafeDir * (canSee ? 4.4 : 3.2);
+            const desiredVz = moveDir.z * forwardFactor * moveSpeed + rightVec.z * b.strafeDir * (canSee ? 4.4 : 3.2);
 
             b.vel.x += (desiredVx - b.vel.x) * Math.min(1, dt * 8);
             b.vel.z += (desiredVz - b.vel.z) * Math.min(1, dt * 8);
 
             b.pos.x += b.vel.x * dt;
             b.pos.z += b.vel.z * dt;
-            resolveHorizontalCollisions(b.pos, 0.55, 1.9);
+            resolveHorizontalCollisions(b.pos, 0.55, 1.85);
 
             b.stuckTimer += dt;
-            if (b.stuckTimer >= 0.34) {
+            if (b.stuckTimer >= 0.32) {
               const moved = b.pos.distanceTo(b.lastCheckPos);
               if (moved < 0.45) {
                 b.strafeDir *= -1;
@@ -2236,8 +2616,8 @@
 
           if (player.alive && state.phase === 'playing' && !state.barrierActive) {
             const dist = Math.hypot(player.pos.x - orb.x, player.pos.z - orb.z);
-            const heightDiff = Math.abs(player.pos.y - orb.yBase);
-            if (dist < 1.65 && heightDiff < 1.8) {
+            const dy = Math.abs(player.pos.y - orb.yBase);
+            if (dist < 1.65 && dy < 1.8) {
               orb.cooldown = 15;
               orb.mesh.visible = false;
               sound.playReload();
@@ -2300,9 +2680,9 @@
         }
       }
 
-      // ==========================================================================
-      // 8. PLAYER MOVEMENT (SHIFT = CROUCH), PRECISION AUTO-FIRE & HUD UPDATES
-      // ==========================================================================
+      // ========================================================================
+      // 9. PLAYER MOVEMENT (WITH CROUCH), PRECISION AUTO-FIRE & HUD UPDATES
+      // ========================================================================
       const keys = {};
       let isLeftMouseDown = false;
       let isRightMouseDown = false;
@@ -2338,7 +2718,7 @@
           }
           if (e.code === 'Space' && player.alive && !state.weaponPickerOpen) {
             if (player.grounded || player.jumpsUsed < 2) {
-              player.vel.y = 9.8;
+              player.vel.y = 10.2;
               player.grounded = false;
               player.jumpsUsed++;
             }
@@ -2373,21 +2753,19 @@
         if (state.phase === 'playing') e.preventDefault();
       });
 
+      // ESC unlocks mouse cursor ONLY during gameplay without going back to lobby
       document.addEventListener('pointerlockchange', () => {
         const locked = document.pointerLockElement === canvas;
         state.isPointerLocked = locked;
-        const cursorBanner = document.getElementById('cursor-unlocked-banner');
+        const unlockedBanner = document.getElementById('cursor-unlocked-banner');
         if (locked) {
           state.pointerLockIgnoreUntil = performance.now() + 80;
           document.getElementById('menu-overlay').classList.add('hidden');
-          if (cursorBanner) cursorBanner.classList.add('hidden');
-        } else if (state.phase === 'playing') {
-          // ESC only unlocks the mouse cursor and stays in the match (does NOT open lobby)
+          unlockedBanner.classList.add('hidden');
+        } else if (state.phase === 'playing' && !state.weaponPickerOpen) {
           isLeftMouseDown = false;
           isRightMouseDown = false;
-          if (!state.weaponPickerOpen && cursorBanner) {
-            cursorBanner.classList.remove('hidden');
-          }
+          unlockedBanner.classList.remove('hidden');
         }
       });
 
@@ -2415,7 +2793,7 @@
         player.slotIndex = idx;
         player.reloading = false;
         document.getElementById('reload-badge').classList.add('hidden');
-        rebuildRightHandViewmodel(getCurrentWeapon().id);
+        rebuildRightHandViewmodel(state.selectedLoadout[idx]);
         updateHUD();
       }
 
@@ -2438,6 +2816,11 @@
         const w = getCurrentWeapon();
         const slot = player.slotStates[player.slotIndex];
         document.getElementById('weapon-name').textContent = w.name;
+        const skinBadge = document.getElementById('weapon-skin-badge');
+        if (skinBadge) {
+          skinBadge.textContent = w.skinName || 'STANDARD';
+          skinBadge.className = `px-2 py-0.5 rounded-md border text-[10px] font-black ${w.skinBadgeClass || 'bg-amber-500/25 border-amber-400 text-amber-200'}`;
+        }
         document.getElementById('ammo-current').textContent = w.melee ? '∞' : slot.ammo;
         document.getElementById('ammo-max').textContent = w.melee ? '∞' : slot.reserveAmmo;
         document.getElementById('ammo-sub-label').textContent = w.melee
@@ -2463,10 +2846,7 @@
       }
 
       function updatePlayer(dt) {
-        if (state.phase !== 'playing') {
-          viewmodelGroup.visible = false;
-          return;
-        }
+        if (state.phase !== 'playing') return;
 
         if (!Number.isFinite(player.yaw)) player.yaw = 0;
         if (!Number.isFinite(player.pitch)) player.pitch = 0;
@@ -2489,7 +2869,7 @@
           return;
         }
 
-        viewmodelGroup.visible = true;
+        viewmodelGroup.visible = !state.weaponPickerOpen;
 
         const w = getCurrentWeapon();
         const slot = player.slotStates[player.slotIndex];
@@ -2500,7 +2880,6 @@
           player.reloadTimer -= dt;
           if (player.reloadTimer <= 0) {
             player.reloading = false;
-            // Valorant Magazine-Discard Reload Mechanism
             const bulletsToLoad = Math.min(w.magSize, slot.reserveAmmo);
             slot.ammo = bulletsToLoad;
             slot.reserveAmmo = Math.max(0, slot.reserveAmmo - bulletsToLoad);
@@ -2509,18 +2888,15 @@
           }
         }
 
-        // Precision Crosshair Target Detection
         const isTouchingEnemy = checkCrosshairOnEnemy();
         player.aimingAtEnemy = isTouchingEnemy;
 
-        const chColor = isTouchingEnemy ? '#34d399' : '#38bdf8';
+        const chColor = isTouchingEnemy ? '#34d399' : '#22d3ee';
         ['ch-top', 'ch-bottom', 'ch-left', 'ch-right'].forEach(id => {
           document.getElementById(id).style.backgroundColor = chColor;
         });
 
-        // Shift = Hold to Crouch (웅크리기)
-        player.crouching = !state.weaponPickerOpen && Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
-        let isMoving = false;
+        let moveMag = 0;
 
         if (!state.weaponPickerOpen) {
           if (state.autoFire && isTouchingEnemy && player.fireCooldown <= 0 && !player.reloading) {
@@ -2528,6 +2904,8 @@
           } else if (isLeftMouseDown && w.auto && player.fireCooldown <= 0 && !player.reloading) {
             firePlayerWeapon();
           }
+
+          player.crouching = !!(keys['ShiftLeft'] || keys['ShiftRight']);
 
           let moveF = 0;
           let moveR = 0;
@@ -2544,14 +2922,16 @@
             .addScaledVector(right, moveR);
           if (moveVec.lengthSq() > 0) {
             moveVec.normalize();
-            isMoving = true;
+            moveMag = 1;
           }
 
           const speed = player.crouching ? 4.8 : (isRightMouseDown ? 6.2 : 9.6);
           player.pos.addScaledVector(moveVec, speed * dt);
+        } else {
+          player.crouching = false;
         }
 
-        // Gravity & Floor (1F Y=0 or 2F Y=4.2m + Stair Ramps)
+        // Gravity & Floor
         const floorY = getFloorHeightAt(player.pos.x, player.pos.z, player.pos.y);
         if (player.pos.y > floorY + 0.02 || player.vel.y > 0) {
           player.vel.y -= 24 * dt;
@@ -2570,22 +2950,21 @@
           player.jumpsUsed = 0;
         }
 
-        const colliderH = player.crouching ? 1.25 : 1.9;
-        resolveHorizontalCollisions(player.pos, 0.55, colliderH);
+        const colliderHeight = player.crouching ? 1.15 : 1.85;
+        resolveHorizontalCollisions(player.pos, 0.55, colliderHeight);
 
-        // Update 1F / 2F Floor Status Badge in HUD
         const floorBadge = document.getElementById('floor-status-badge');
         if (player.pos.y >= 2.2) {
-          floorBadge.textContent = '2F · 2층';
-          floorBadge.className = 'px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-[11px] font-black text-amber-300';
+          floorBadge.textContent = '2F · 다락방 2층';
+          floorBadge.className = 'px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-[11px] font-black text-amber-300';
         } else {
-          floorBadge.textContent = '1F · 1층';
-          floorBadge.className = 'px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-[11px] font-black text-sky-300';
+          floorBadge.textContent = '1F · 헛간 1층';
+          floorBadge.className = 'px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-black text-emerald-300';
         }
 
-        // Smooth Crouch Eye Height Transition
         const targetEyeHeight = player.crouching ? 1.05 : 1.72;
-        player.currentEyeHeight += (targetEyeHeight - player.currentEyeHeight) * Math.min(1, dt * 15);
+        player.currentEyeHeight += (targetEyeHeight - player.currentEyeHeight) * Math.min(1, dt * 16);
+
         camera.position.set(player.pos.x, player.pos.y + player.currentEyeHeight, player.pos.z);
         camera.rotation.y = player.yaw;
         camera.rotation.x = player.pitch;
@@ -2596,64 +2975,54 @@
           camera.updateProjectionMatrix();
         }
 
-        // Update Right-Hand Weapon Viewmodel Sway, ADS, Recoil, Slash & Reload
-        rebuildRightHandViewmodel(w.id);
-        if (isMoving && player.grounded) {
+        // Right-Hand Viewmodel Bob, Recoil, Bolt Kick & Karambit Slash Animation
+        if (moveMag > 0 && player.grounded) {
           viewmodelBobTime += dt * (player.crouching ? 6.5 : 10.5);
-        } else {
-          viewmodelBobTime += dt * 1.8;
         }
-        const bobAmp = isMoving && player.grounded ? (isRightMouseDown ? 0.003 : 0.011) : 0.002;
-        const bobX = Math.cos(viewmodelBobTime) * bobAmp;
-        const bobY = Math.abs(Math.sin(viewmodelBobTime)) * bobAmp;
-
-        viewmodelRecoil = Math.max(0, viewmodelRecoil - dt * 7.5);
+        viewmodelRecoil = Math.max(0, viewmodelRecoil - dt * 6.5);
         if (viewmodelSlashTimer > 0) {
           viewmodelSlashTimer = Math.max(0, viewmodelSlashTimer - dt);
         }
         if (muzzleFlashTimer > 0) {
-          muzzleFlashTimer = Math.max(0, muzzleFlashTimer - dt);
-          if (muzzleFlashMesh) {
-            muzzleFlashMesh.visible = true;
-            muzzleFlashMesh.rotation.z += dt * 45;
+          muzzleFlashTimer -= dt;
+          if (muzzleFlashTimer <= 0 && muzzleFlashMesh) {
+            muzzleFlashMesh.visible = false;
           }
-        } else if (muzzleFlashMesh) {
-          muzzleFlashMesh.visible = false;
         }
 
         const isAds = isRightMouseDown && !state.weaponPickerOpen && !w.melee;
-        const baseX = isAds ? 0.0 : 0.30;
-        const baseY = isAds ? -0.185 : -0.26;
-        const baseZ = isAds ? -0.36 : -0.48;
+        const baseVmX = isAds ? 0.0 : 0.28;
+        const baseVmY = isAds ? -0.17 : -0.24;
+        const baseVmZ = isAds ? -0.36 : -0.44;
+        const bobX = Math.cos(viewmodelBobTime * 0.5) * (isAds ? 0.002 : 0.008) * moveMag;
+        const bobY = Math.abs(Math.sin(viewmodelBobTime)) * (isAds ? 0.002 : 0.008) * moveMag;
+        const reloadTilt = player.reloading ? -0.38 : 0;
+        const slashProgress = viewmodelSlashTimer > 0 ? Math.sin((viewmodelSlashTimer / 0.24) * Math.PI) : 0;
 
-        const slashProgress = viewmodelSlashTimer > 0 ? Math.sin((1 - viewmodelSlashTimer / 0.26) * Math.PI) : 0;
-        const reloadTilt = player.reloading ? -0.55 : 0;
-        const reloadDrop = player.reloading ? -0.12 : 0;
-
-        const desiredVmX = baseX + bobX - slashProgress * 0.24;
-        const desiredVmY = baseY - bobY + reloadDrop + slashProgress * 0.06;
-        const desiredVmZ = baseZ + viewmodelRecoil * 0.085 - slashProgress * 0.14;
-
-        viewmodelGroup.position.x += (desiredVmX - viewmodelGroup.position.x) * Math.min(1, dt * 18);
-        viewmodelGroup.position.y += (desiredVmY - viewmodelGroup.position.y) * Math.min(1, dt * 18);
-        viewmodelGroup.position.z += (desiredVmZ - viewmodelGroup.position.z) * Math.min(1, dt * 18);
+        viewmodelGroup.position.x += (baseVmX + bobX - slashProgress * 0.14 - viewmodelGroup.position.x) * Math.min(1, dt * 18);
+        viewmodelGroup.position.y += (baseVmY - bobY + reloadTilt * 0.12 - viewmodelGroup.position.y) * Math.min(1, dt * 18);
+        viewmodelGroup.position.z += (baseVmZ + viewmodelRecoil * 0.055 - slashProgress * 0.12 - viewmodelGroup.position.z) * Math.min(1, dt * 18);
 
         viewmodelGroup.rotation.x = viewmodelRecoil * 0.18 + reloadTilt - slashProgress * 0.35;
         viewmodelGroup.rotation.y = slashProgress * 0.85;
         viewmodelGroup.rotation.z = player.reloading ? 0.35 : slashProgress * 0.45;
 
+        if (viewmodelBoltMesh) {
+          viewmodelBoltMesh.position.z = viewmodelBoltBaseZ + viewmodelRecoil * 0.042;
+        }
+
         player.crosshairSpread = Math.max(0, player.crosshairSpread - dt * 45);
-        const baseGap = player.crouching ? 4 : 6;
-        const gap = baseGap + player.crosshairSpread;
+        const crouchTighten = player.crouching ? -2 : 0;
+        const gap = Math.max(3, 6 + crouchTighten + player.crosshairSpread);
         document.getElementById('ch-top').style.bottom = `${gap}px`;
         document.getElementById('ch-bottom').style.top = `${gap}px`;
         document.getElementById('ch-left').style.right = `${gap}px`;
         document.getElementById('ch-right').style.left = `${gap}px`;
       }
 
-      // ==========================================================================
-      // 9. ROUND FLOW & IN-ARENA 2-STEP WEAPON & AMMO SHOP
-      // ==========================================================================
+      // ========================================================================
+      // 10. ROUND FLOW & 2-STEP WEAPON & AMMO SHOP ([B])
+      // ========================================================================
       function checkRoundEndCondition() {
         if (state.phase !== 'playing') return;
 
@@ -2726,7 +3095,6 @@
         state.credits = 2000;
         state.barrierActive = false;
         state.weaponPickerOpen = false;
-        viewmodelGroup.visible = false;
         document.getElementById('ally-score').textContent = '0';
         document.getElementById('enemy-score').textContent = '0';
         state.phase = 'menu';
@@ -2739,8 +3107,8 @@
         document.getElementById('crosshair').classList.add('hidden');
         document.getElementById('cursor-unlocked-banner').classList.add('hidden');
         document.getElementById('loadout-overlay').classList.add('hidden');
-        document.getElementById('menu-subtitle').textContent = '1층·2층 복층 발로란트 난투 전장 · 스폰 5초 대기 후 방어막 해제 · 3선승제';
-        document.getElementById('start-btn').textContent = 'PLAY MATCH (경기장 입장 · 무기 선택)';
+        document.getElementById('menu-subtitle').textContent = '1층·2층 건초 다락방 복층 헛간 전장 · 스폰 5초 대기 후 방어막 해제 · 3선승제';
+        document.getElementById('start-btn').textContent = 'PLAY MATCH (헛간 전장 입장 · 무기 선택)';
         document.getElementById('reset-match-btn').classList.add('hidden');
         document.getElementById('menu-overlay').classList.remove('hidden');
       }
@@ -2887,12 +3255,13 @@
           const isCurrent = isStep1 ? state.selectedLoadout[0] === w.id : state.selectedLoadout[1] === w.id;
           const card = document.createElement('button');
           card.className = `glass-card rounded-2xl p-3 text-left cursor-pointer flex flex-col justify-between ${
-            isCurrent ? 'border-sky-400 bg-sky-500/15 ring-1 ring-sky-400/60' : ''
+            isCurrent ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/60' : ''
           }`;
           card.innerHTML = `
             <div>
               <div class="flex items-center justify-between gap-1">
-                <span class="text-xs font-black text-white">${w.name}</span>
+                <span class="text-xs font-black text-white">${w.name.split(' ')[0]}</span>
+                <span class="px-1.5 py-0.5 rounded border text-[9px] font-black ${w.skinBadgeClass || 'bg-amber-500/25 border-amber-400 text-amber-200'}">${w.skinName || 'STANDARD'}</span>
               </div>
               <div class="text-[10px] font-semibold text-slate-300 mt-0.5">${w.sub}</div>
             </div>
@@ -2902,7 +3271,7 @@
             <div class="space-y-1 text-[10px] font-bold text-slate-300">
               <div class="flex justify-between"><span>화력 (${w.damage})</span><span>기본 ${w.magSize}/${w.magSize * 2}발</span></div>
               <div class="h-1 bg-slate-900 rounded-full overflow-hidden">
-                <div class="h-full bg-sky-400 rounded-full" style="width:${w.stats.dmg}%"></div>
+                <div class="h-full bg-amber-400 rounded-full" style="width:${w.stats.dmg}%"></div>
               </div>
             </div>
           `;
@@ -2917,7 +3286,7 @@
               equipWeaponInSlot(1, w.id);
               state.selectedLoadout[2] = 'karambit';
               player.slotIndex = 0;
-              rebuildRightHandViewmodel(getCurrentWeapon().id);
+              rebuildRightHandViewmodel(state.selectedLoadout[0]);
               closeInArenaWeaponPicker(true);
             }
           });
@@ -2925,16 +3294,15 @@
         }
       }
 
-      // ==========================================================================
-      // 10. MULTIPLAYER LOBBY (3-MIN COUNTDOWN, SKIP WAIT & HOST TEAM ASSIGNMENT)
-      //     Uses native BroadcastChannel + localStorage event sync (zero CDN risk)
-      // ==========================================================================
+      // ========================================================================
+      // 11. MULTIPLAYER LOBBY (NATIVE BROADCASTCHANNEL + LOCALSTORAGE SYNC)
+      // ========================================================================
       function showPvpMessage(text, isError = false) {
         const box = document.getElementById('pvp-message-box');
         box.textContent = text;
         box.className = isError
           ? 'rounded-xl px-3.5 py-2 text-xs font-bold bg-rose-500/20 border border-rose-400/50 text-rose-200'
-          : 'rounded-xl px-3.5 py-2 text-xs font-bold bg-sky-500/20 border border-sky-400/50 text-sky-200';
+          : 'rounded-xl px-3.5 py-2 text-xs font-bold bg-amber-500/20 border border-amber-400/50 text-amber-200';
         box.classList.remove('hidden');
       }
 
@@ -2957,15 +3325,15 @@
           try { state.pvpChannel.postMessage(msg); } catch (e) {}
         }
         try {
-          localStorage.setItem('rivals_tower_pkt_' + state.roomCode, JSON.stringify(msg));
+          localStorage.setItem('rivals_barn_pvp_' + state.roomCode, JSON.stringify(msg));
         } catch (e) {}
       }
 
       window.addEventListener('storage', (ev) => {
-        if (!state.roomCode || ev.key !== 'rivals_tower_pkt_' + state.roomCode || !ev.newValue) return;
+        if (!state.roomCode || ev.key !== 'rivals_barn_pvp_' + state.roomCode || !ev.newValue) return;
         try {
-          const parsed = JSON.parse(ev.newValue);
-          handleIncomingP2pPacket(parsed);
+          const data = JSON.parse(ev.newValue);
+          handleIncomingP2pPacket(data);
         } catch (e) {}
       });
 
@@ -3048,11 +3416,8 @@
         let bIdx = 0;
         let rIdx = 0;
         for (const p of state.pvpParticipants) {
-          if (p.team === 'blue') {
-            p.slotIndex = bIdx++;
-          } else {
-            p.slotIndex = rIdx++;
-          }
+          if (p.team === 'blue') p.slotIndex = bIdx++;
+          else p.slotIndex = rIdx++;
         }
       }
 
@@ -3130,8 +3495,6 @@
         }, 1000);
       }
 
-      let guestJoinResolve = null;
-
       function handleIncomingP2pPacket(msg) {
         if (!msg || msg.senderId === currentUserId) return;
         if (state.pvpSeenPackets.has(msg.msgId)) return;
@@ -3175,11 +3538,6 @@
         }
 
         if (msg.type === 'join_rejected' && msg.targetId === currentUserId && state.phase === 'menu') {
-          if (guestJoinResolve) {
-            const fn = guestJoinResolve;
-            guestJoinResolve = null;
-            fn({ ok: false, errMsg: msg.reason || '방 입장에 거절당했습니다.' });
-          }
           leavePvpRoom();
           showPvpMessage(msg.reason || '방 입장에 거절당했습니다.', true);
           return;
@@ -3189,11 +3547,6 @@
           state.pvpTeamSize = msg.teamSize || 1;
           state.pvpWaitSecondsLeft = msg.waitSecondsLeft || 0;
           state.pvpParticipants = msg.participants || [];
-          if (guestJoinResolve) {
-            const fn = guestJoinResolve;
-            guestJoinResolve = null;
-            fn({ ok: true });
-          }
           renderPvpLobbyRoster();
           return;
         }
@@ -3305,32 +3658,14 @@
         }
       }
 
-      function setupP2pChannelsForHost(pin) {
+      function setupSyncChannel(pin) {
+        if (state.pvpChannel) {
+          try { state.pvpChannel.close(); } catch (e) {}
+        }
         if (typeof BroadcastChannel !== 'undefined') {
-          state.pvpChannel = new BroadcastChannel('rivals_tower_pvp_' + pin);
+          state.pvpChannel = new BroadcastChannel('rivals_barn_pvp_' + pin);
           state.pvpChannel.onmessage = (ev) => handleIncomingP2pPacket(ev.data);
         }
-      }
-
-      function connectP2pAsGuest(pin, nickname) {
-        return new Promise((resolve) => {
-          guestJoinResolve = resolve;
-
-          if (typeof BroadcastChannel !== 'undefined') {
-            state.pvpChannel = new BroadcastChannel('rivals_tower_pvp_' + pin);
-            state.pvpChannel.onmessage = (ev) => handleIncomingP2pPacket(ev.data);
-          }
-
-          sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname });
-
-          setTimeout(() => {
-            if (guestJoinResolve) {
-              const fn = guestJoinResolve;
-              guestJoinResolve = null;
-              fn({ ok: false, errMsg: '해당 PIN의 대기방을 찾을 수 없습니다. 같은 브라우저 다른 탭에서 방을 먼저 생성했는지 확인해주세요.' });
-            }
-          }, 2500);
-        });
       }
 
       function createPvpRoom() {
@@ -3361,11 +3696,11 @@
         document.getElementById('created-room-code').textContent = pin;
         document.getElementById('pvp-message-box').classList.add('hidden');
 
-        setupP2pChannelsForHost(pin);
+        setupSyncChannel(pin);
         startHostWaitCountdown();
       }
 
-      async function joinPvpRoom() {
+      function joinPvpRoom() {
         sound.init();
         sound.playUiClick();
 
@@ -3380,14 +3715,9 @@
         state.roomCode = pin;
         state.pvpRole = 'guest';
         state.pvpSeenPackets.clear();
-        showPvpMessage('방에 연결하는 중입니다...');
 
-        const res = await connectP2pAsGuest(pin, nickname);
-        if (!res.ok) {
-          leavePvpRoom();
-          showPvpMessage(res.errMsg || '방 입장에 실패했습니다.', true);
-          return;
-        }
+        setupSyncChannel(pin);
+        sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname });
 
         document.getElementById('pvp-entry-controls').classList.add('hidden');
         document.getElementById('pvp-waiting-box').classList.remove('hidden');
@@ -3405,8 +3735,8 @@
           try { state.pvpChannel.close(); } catch (e) {}
           state.pvpChannel = null;
         }
-        guestJoinResolve = null;
         state.pvpRole = null;
+        state.roomCode = '';
         state.pvpParticipants = [];
 
         document.getElementById('pvp-waiting-box').classList.add('hidden');
@@ -3414,15 +3744,15 @@
         document.getElementById('pvp-message-box').classList.add('hidden');
       }
 
-      // ==========================================================================
-      // 11. UI EVENT BINDINGS
-      // ==========================================================================
+      // ========================================================================
+      // 12. UI EVENT BINDINGS
+      // ========================================================================
       document.getElementById('tab-bot-mode').addEventListener('click', () => {
         sound.init();
         sound.playUiClick();
         leavePvpRoom();
         state.gameMode = 'bot';
-        document.getElementById('tab-bot-mode').className = 'py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm bg-sky-500 text-slate-950 shadow transition cursor-pointer';
+        document.getElementById('tab-bot-mode').className = 'py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm bg-amber-400 text-slate-950 shadow transition cursor-pointer';
         document.getElementById('tab-pvp-mode').className = 'py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm text-slate-300 hover:bg-slate-800 transition cursor-pointer';
         document.getElementById('bot-mode-panel').classList.remove('hidden');
         document.getElementById('pvp-mode-panel').classList.add('hidden');
@@ -3433,7 +3763,7 @@
         sound.init();
         sound.playUiClick();
         state.gameMode = 'pvp';
-        document.getElementById('tab-pvp-mode').className = 'py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm bg-sky-500 text-slate-950 shadow transition cursor-pointer';
+        document.getElementById('tab-pvp-mode').className = 'py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm bg-amber-400 text-slate-950 shadow transition cursor-pointer';
         document.getElementById('tab-bot-mode').className = 'py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm text-slate-300 hover:bg-slate-800 transition cursor-pointer';
         document.getElementById('pvp-mode-panel').classList.remove('hidden');
         document.getElementById('bot-mode-panel').classList.add('hidden');
@@ -3451,7 +3781,7 @@
           state.botTeamSize = cnt;
           document.querySelectorAll('.bot-count-btn').forEach(b => {
             b.className = parseInt(b.dataset.count, 10) === cnt
-              ? 'bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-sky-500 text-slate-950 shadow transition cursor-pointer'
+              ? 'bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-amber-400 text-slate-950 shadow transition cursor-pointer'
               : 'bot-count-btn py-2.5 rounded-xl font-extrabold text-sm bg-slate-800 text-slate-200 hover:bg-slate-700 transition cursor-pointer';
           });
           syncMidGameBotTeamSize(cnt);
@@ -3466,7 +3796,7 @@
           state.pvpTeamSize = sz;
           document.querySelectorAll('.pvp-size-btn').forEach(b => {
             b.className = parseInt(b.dataset.pvpsize, 10) === sz
-              ? 'pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-sky-500 text-slate-950 transition cursor-pointer'
+              ? 'pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-amber-400 text-slate-950 transition cursor-pointer'
               : 'pvp-size-btn py-2 rounded-xl font-extrabold text-xs bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer';
           });
           if (state.pvpRole === 'host') {
@@ -3519,7 +3849,6 @@
         sound.playUiClick();
         if (state.phase === 'playing') {
           document.getElementById('menu-overlay').classList.add('hidden');
-          document.getElementById('cursor-unlocked-banner').classList.add('hidden');
           if (!state.weaponPickerOpen && canvas.requestPointerLock) {
             try { canvas.requestPointerLock(); } catch (e) {}
           }
@@ -3531,15 +3860,6 @@
       document.getElementById('reset-match-btn').addEventListener('click', () => {
         sound.playUiClick();
         resetFullMatchToMenu();
-      });
-
-      document.getElementById('open-lobby-btn').addEventListener('click', () => {
-        sound.playUiClick();
-        document.getElementById('cursor-unlocked-banner').classList.add('hidden');
-        document.getElementById('menu-subtitle').textContent = '일시정지됨 · 팀 인원 변경 또는 계속하기로 복귀';
-        document.getElementById('start-btn').textContent = '전투 계속하기 (RESUME)';
-        document.getElementById('reset-match-btn').classList.remove('hidden');
-        document.getElementById('menu-overlay').classList.remove('hidden');
       });
 
       document.getElementById('loadout-back-btn').addEventListener('click', () => {
@@ -3588,9 +3908,9 @@
         renderInArenaWeaponPickerUI();
       });
 
-      // ==========================================================================
-      // 12. MAIN RENDER LOOP
-      // ==========================================================================
+      // ========================================================================
+      // 13. MAIN RENDER LOOP
+      // ========================================================================
       let prevTime = performance.now();
       let isRenderLoopRunning = false;
 
@@ -3604,8 +3924,9 @@
 
         try {
           if (state.phase === 'menu') {
+            viewmodelGroup.visible = false;
             const sway = Math.sin(now * 0.00035);
-            camera.position.set(-14 + sway * 4.5, 8.6, 34 + Math.cos(now * 0.00035) * 1.8);
+            camera.position.set(-14 + sway * 4.5, 7.6, 34 + Math.cos(now * 0.00035) * 1.8);
             camera.lookAt(3 + sway * 3.0, 2.2, -16);
           } else {
             updateSpawnBarriers(dt);
