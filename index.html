@@ -150,6 +150,14 @@
       <div id="spectate-target-name" class="text-sm font-extrabold text-white mt-0.5">아군 관전 중</div>
     </div>
 
+    <!-- Cursor Unlocked Notice (Shown on ESC without returning to lobby) -->
+    <div id="cursor-unlocked-banner" class="hidden mx-auto pointer-events-auto glass-panel rounded-2xl px-4 py-2 flex items-center gap-3 border border-sky-400/50 shadow-lg">
+      <span class="text-xs font-extrabold text-sky-300">🖱️ 커서 잠금 해제됨 · 게임 화면을 클릭하면 다시 조준합니다</span>
+      <button id="open-lobby-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-600 transition cursor-pointer">
+        로비 메뉴
+      </button>
+    </div>
+
     <!-- Bottom HUD: Health/Armor & Weapon Slots (1: Primary, 2: Sidearm, 3: Karambit) -->
     <div class="flex flex-col sm:flex-row items-end justify-between gap-4">
       <!-- Health & Shield -->
@@ -502,7 +510,7 @@
         <span><strong class="text-white">SHIFT</strong> 웅크리기</span>
         <span><strong class="text-white">1·2·3 / R</strong> 무기/재장전</span>
         <span><strong class="text-white">B</strong> 무기·탄약상점</span>
-        <span><strong class="text-white">K</strong> 오토발사</span>
+        <span><strong class="text-white">ESC</strong> 커서해제</span>
       </div>
 
       <!-- Primary Action Buttons -->
@@ -755,6 +763,181 @@
 
       const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 520);
       camera.rotation.order = 'YXZ';
+      scene.add(camera);
+
+      // ==========================================================================
+      // 5B. FIRST-PERSON RIGHT-HAND WEAPON VIEWMODEL (ATTACHED TO CAMERA)
+      // ==========================================================================
+      const viewmodelGroup = new THREE.Group();
+      viewmodelGroup.position.set(0.30, -0.26, -0.48);
+      camera.add(viewmodelGroup);
+
+      let currentViewmodelWeaponId = '';
+      let viewmodelRecoil = 0;
+      let viewmodelSlashTimer = 0;
+      let viewmodelBobTime = 0;
+      let muzzleFlashTimer = 0;
+      let muzzleFlashMesh = null;
+
+      function rebuildRightHandViewmodel(weaponId) {
+        if (currentViewmodelWeaponId === weaponId && viewmodelGroup.children.length > 0) return;
+        currentViewmodelWeaponId = weaponId;
+
+        while (viewmodelGroup.children.length > 0) {
+          viewmodelGroup.remove(viewmodelGroup.children[0]);
+        }
+        muzzleFlashMesh = null;
+
+        const wObj = ALL_WEAPONS.find(x => x.id === weaponId) || PRIMARY_WEAPONS[0];
+        const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+        const gloveMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
+        const gunDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.75 });
+        const gunBodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.32, metalness: 0.65 });
+        const accentMat = new THREE.MeshStandardMaterial({
+          color: wObj.color || 0x38bdf8,
+          emissive: wObj.color || 0x38bdf8,
+          emissiveIntensity: 0.35,
+          roughness: 0.25
+        });
+
+        // Right Forearm & Gloved Hand
+        const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.34), sleeveMat);
+        rightArm.position.set(0.04, -0.09, 0.22);
+        rightArm.rotation.set(0.22, -0.18, 0);
+        viewmodelGroup.add(rightArm);
+
+        const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.082, 0.095), gloveMat);
+        rightHand.position.set(0.005, -0.045, 0.06);
+        viewmodelGroup.add(rightHand);
+
+        if (weaponId === 'karambit') {
+          // Karambit Tactical Curved Claw Knife in Right Hand
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.034, 0.12), gunDarkMat);
+          handle.position.set(0, 0.0, -0.01);
+          handle.rotation.x = -0.25;
+          viewmodelGroup.add(handle);
+
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.005, 8, 16), accentMat);
+          ring.position.set(0, -0.015, 0.055);
+          ring.rotation.y = Math.PI / 2;
+          viewmodelGroup.add(ring);
+
+          const blade1 = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.026, 0.09), accentMat);
+          blade1.position.set(0, 0.025, -0.095);
+          blade1.rotation.x = 0.35;
+          viewmodelGroup.add(blade1);
+
+          const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.08), accentMat);
+          blade2.position.set(0, 0.058, -0.155);
+          blade2.rotation.x = 0.78;
+          viewmodelGroup.add(blade2);
+          return;
+        }
+
+        const isPistol = ['classic', 'shorty', 'frenzy', 'ghost', 'sheriff'].includes(weaponId);
+        const isSniper = ['operator', 'marshal'].includes(weaponId);
+        const isShotgun = ['judge', 'shorty'].includes(weaponId);
+        const isHeavy = weaponId === 'odin';
+
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.11, 0.055), gunDarkMat);
+        grip.position.set(0, -0.055, 0.05);
+        grip.rotation.x = 0.25;
+        viewmodelGroup.add(grip);
+
+        if (isPistol) {
+          const slideLen = weaponId === 'sheriff' ? 0.24 : 0.21;
+          const slide = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.052, slideLen), gunBodyMat);
+          slide.position.set(0, 0.012, -0.03);
+          viewmodelGroup.add(slide);
+
+          const topStripe = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, slideLen - 0.02), accentMat);
+          topStripe.position.set(0, 0.04, -0.03);
+          viewmodelGroup.add(topStripe);
+
+          let muzzleZ = -0.145;
+          if (weaponId === 'ghost') {
+            const silencer = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 12), gunDarkMat);
+            silencer.rotation.x = Math.PI / 2;
+            silencer.position.set(0, 0.012, -0.20);
+            viewmodelGroup.add(silencer);
+            muzzleZ = -0.275;
+          } else if (weaponId === 'sheriff') {
+            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.055, 12), gunDarkMat);
+            cyl.rotation.x = Math.PI / 2;
+            cyl.position.set(0, 0.008, -0.01);
+            viewmodelGroup.add(cyl);
+            muzzleZ = -0.16;
+          }
+
+          const flash = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.038, 0),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
+          );
+          flash.position.set(0, 0.012, muzzleZ);
+          flash.visible = false;
+          viewmodelGroup.add(flash);
+          muzzleFlashMesh = flash;
+          return;
+        }
+
+        // Primary Rifle / SMG / Sniper / Shotgun / LMG
+        const bodyLen = isSniper ? 0.42 : (isHeavy ? 0.38 : 0.32);
+        const bodyH = isHeavy ? 0.088 : 0.068;
+        const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.054, bodyH, bodyLen), gunBodyMat);
+        receiver.position.set(0, 0.012, -0.08);
+        viewmodelGroup.add(receiver);
+
+        const railAccent = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.01, bodyLen - 0.04), accentMat);
+        railAccent.position.set(0, 0.012 + bodyH / 2 + 0.005, -0.08);
+        viewmodelGroup.add(railAccent);
+
+        const supportHand = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.065, 0.085), gloveMat);
+        supportHand.position.set(-0.02, -0.035, -0.16);
+        viewmodelGroup.add(supportHand);
+
+        if (isHeavy || weaponId === 'judge') {
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.075, 14), gunDarkMat);
+          drum.rotation.z = Math.PI / 2;
+          drum.position.set(0, -0.065, -0.06);
+          viewmodelGroup.add(drum);
+        } else {
+          const mag = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.13, 0.055), gunDarkMat);
+          mag.position.set(0, -0.075, -0.07);
+          mag.rotation.x = -0.18;
+          viewmodelGroup.add(mag);
+        }
+
+        if (isSniper) {
+          const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.22, 14), gunDarkMat);
+          scope.rotation.x = Math.PI / 2;
+          scope.position.set(0, 0.074, -0.06);
+          viewmodelGroup.add(scope);
+        } else {
+          const holo = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.032, 0.055), gunDarkMat);
+          holo.position.set(0, 0.062, -0.04);
+          viewmodelGroup.add(holo);
+        }
+
+        const barrelLen = isSniper ? 0.28 : (isShotgun ? 0.14 : 0.18);
+        const barrelRadius = isShotgun ? 0.019 : (weaponId === 'phantom' || weaponId === 'spectre' ? 0.018 : 0.012);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(barrelRadius, barrelRadius, barrelLen, 12), gunDarkMat);
+        barrel.rotation.x = Math.PI / 2;
+        const barrelZ = -0.08 - bodyLen / 2 - barrelLen / 2 + 0.02;
+        barrel.position.set(0, 0.016, barrelZ);
+        viewmodelGroup.add(barrel);
+
+        const muzzleZ = barrelZ - barrelLen / 2 - 0.02;
+        const flash = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.052, 0),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 })
+        );
+        flash.position.set(0, 0.016, muzzleZ);
+        flash.visible = false;
+        viewmodelGroup.add(flash);
+        muzzleFlashMesh = flash;
+      }
+
+      rebuildRightHandViewmodel('vandal');
 
       let lastRenderW = 0;
       let lastRenderH = 0;
@@ -799,7 +982,7 @@
       northIndoorLight.position.set(0, 8.5, -36);
       scene.add(northIndoorLight);
 
-      // Arena Geometry & Collision Boxes
+      // Arena Geometry & Collision Boxes (1F + 2F Two-Story Layout)
       const ARENA_HALF = 62;
       const SECOND_FLOOR_Y = 4.2;
       const colliders = [];
@@ -864,22 +1047,31 @@
         });
       }
 
-      function addRamp(w, x, zStart, zEnd, yStart, yEnd, mat) {
+      function addStairRamp(centerX, width, zStart, zEnd, yStart, yEnd, mat) {
         const dz = zEnd - zStart;
         const dy = yEnd - yStart;
-        const run = Math.abs(dz);
-        const hyp = Math.hypot(run, dy);
+        const len = Math.abs(dz);
+        const hyp = Math.hypot(dy, len);
         const angle = Math.atan2(dy, dz);
 
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.36, hyp), mat);
-        mesh.position.set(x, (yStart + yEnd) / 2 - 0.14, (zStart + zEnd) / 2);
-        mesh.rotation.x = -angle;
-        mesh.receiveShadow = true;
-        arenaGroup.add(mesh);
+        const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(width, 0.45, hyp), mat);
+        rampMesh.position.set(centerX, (yStart + yEnd) / 2 - 0.15, (zStart + zEnd) / 2);
+        rampMesh.rotation.x = -angle;
+        rampMesh.castShadow = true;
+        rampMesh.receiveShadow = true;
+        arenaGroup.add(rampMesh);
+
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.3, metalness: 0.6 });
+        for (const side of [-1, 1]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, hyp), railMat);
+          rail.position.set(centerX + side * (width / 2 - 0.12), (yStart + yEnd) / 2 + 0.45, (zStart + zEnd) / 2);
+          rail.rotation.x = -angle;
+          arenaGroup.add(rail);
+        }
 
         rampZones.push({
-          minX: x - w / 2,
-          maxX: x + w / 2,
+          minX: centerX - width / 2,
+          maxX: centerX + width / 2,
           zStart,
           zEnd,
           yStart,
@@ -955,23 +1147,23 @@
         scene.add(cityGroup);
       }
 
-      function addTdmOrb(x, y, z, type) {
+      function addTdmOrb(x, yBase, z, type) {
         const color = type === 'heal' ? 0x10b981 : 0xf59e0b;
         const pad = new THREE.Mesh(
           new THREE.CylinderGeometry(1.15, 1.3, 0.16, 20),
           new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
         );
-        pad.position.set(x, y + 0.08, z);
+        pad.position.set(x, yBase + 0.08, z);
         arenaGroup.add(pad);
 
         const sphere = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.55, 1),
           new THREE.MeshBasicMaterial({ color })
         );
-        sphere.position.set(x, y + 1.25, z);
+        sphere.position.set(x, yBase + 1.25, z);
         arenaGroup.add(sphere);
 
-        tdmOrbs.push({ x, y, z, type, mesh: sphere, cooldown: 0 });
+        tdmOrbs.push({ x, yBase, z, type, mesh: sphere, cooldown: 0 });
       }
 
       function buildTwoStoryValorantTdmArena() {
@@ -980,10 +1172,10 @@
           roughness: 0.55,
           metalness: 0.15
         });
-        const upperDeckMat = new THREE.MeshStandardMaterial({
-          color: 0x334155,
-          roughness: 0.42,
-          metalness: 0.3
+        const secondFloorDeckMat = new THREE.MeshStandardMaterial({
+          color: 0x3b4d63,
+          roughness: 0.45,
+          metalness: 0.25
         });
         const wallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.48, metalness: 0.25 });
         const coverMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.52, metalness: 0.2 });
@@ -1015,14 +1207,14 @@
           depthWrite: false
         });
 
-        // 1. Main 1st-Floor Slab (Y = 0)
+        // 1F Main Floor Slab (Y = 0)
         const floor = new THREE.Mesh(new THREE.BoxGeometry(ARENA_HALF * 2, 1.5, ARENA_HALF * 2), floorMat);
         floor.position.set(0, -0.75, 0);
         floor.receiveShadow = true;
         arenaGroup.add(floor);
 
-        // High-Rise Ceiling Beams (Height 11.2m so 2nd Floor has plenty of headroom)
-        const CEILING_Y = 11.2;
+        // High-Rise Ceiling Beams (Y = 10.6m)
+        const CEILING_Y = 10.6;
         for (let z = -48; z <= 48; z += 24) {
           addArenaBox(ARENA_HALF * 2, 0.65, 1.2, 0, CEILING_Y, z, frameMat, false);
         }
@@ -1044,12 +1236,11 @@
           addArenaBox(0.85, CEILING_Y, 0.65, ARENA_HALF, CEILING_Y / 2, i, frameMat, false);
         }
 
-        // 2. ENCLOSED BLUE & RED SPAWN ROOMS (1F) WITH 3 EXITS & 5-SEC BARRIERS
-        const WALL_H = 3.8;
+        const WALL_H = 3.65;
         const WALL_Y = WALL_H / 2;
         const WALL_THICK = 2.6;
 
-        // Blue Spawn (+Z)
+        // 1F ENCLOSED BLUE SPAWN ROOM (SOUTH +Z: Z = +42 to +60) WITH 3 EXITS & 5-SEC BARRIERS
         addArenaBox(18, WALL_H, WALL_THICK, -45, WALL_Y, 42, wallMat);
         addArenaBox(14, WALL_H, WALL_THICK, -14, WALL_Y, 42, wallMat);
         addArenaBox(14, WALL_H, WALL_THICK, 14, WALL_Y, 42, wallMat);
@@ -1061,7 +1252,7 @@
         addSpawnBarrier(14, WALL_H, 0.6, 0, WALL_Y, 42, blueBarrierMat);
         addSpawnBarrier(16, WALL_H, 0.6, 28, WALL_Y, 42, blueBarrierMat);
 
-        // Red Spawn (-Z)
+        // 1F ENCLOSED RED SPAWN ROOM (NORTH -Z: Z = -42 to -60) WITH 3 EXITS & 5-SEC BARRIERS
         addArenaBox(18, WALL_H, WALL_THICK, -45, WALL_Y, -42, wallMat);
         addArenaBox(14, WALL_H, WALL_THICK, -14, WALL_Y, -42, wallMat);
         addArenaBox(14, WALL_H, WALL_THICK, 14, WALL_Y, -42, wallMat);
@@ -1073,79 +1264,71 @@
         addSpawnBarrier(14, WALL_H, 0.6, 0, WALL_Y, -42, redBarrierMat);
         addSpawnBarrier(16, WALL_H, 0.6, 28, WALL_Y, -42, redBarrierMat);
 
-        // 3. 1ST FLOOR (1F) MID PLAZA & UNDERPASS COVER
-        addArenaBox(5.6, 3.7, 5.6, 0, 1.85, 0, radianiteMat);
-        addArenaBox(4.4, 1.15, 1.8, 0, 0.575, 13.5, coverMat);
-        addArenaBox(4.4, 1.15, 1.8, 0, 0.575, -13.5, coverMat);
+        // 1F CENTER MID PLAZA & RADIANITE MONUMENT
+        addArenaBox(6.4, 3.65, 6.4, 0, 1.825, 0, radianiteMat);
+        addArenaBox(4.8, 1.15, 1.8, 0, 0.575, 15, coverMat);
+        addArenaBox(4.8, 1.15, 1.8, 0, 0.575, -15, coverMat);
+        addArenaBox(2.4, 2.2, 2.4, -11, 1.1, 8, radianiteMat);
+        addArenaBox(2.4, 2.2, 2.4, 11, 1.1, -8, radianiteMat);
 
-        addArenaBox(2.4, 2.4, 2.4, -14, 1.2, 8.5, radianiteMat);
-        addArenaBox(2.4, 2.4, 2.4, 14, 1.2, -8.5, radianiteMat);
-
-        // Structural Support Pillars holding the 2nd Floor Galleries
-        const PILLAR_X = [-47, -27, 27, 47];
-        const PILLAR_Z = [-18, 0, 18];
-        for (const px of PILLAR_X) {
-          for (const pz of PILLAR_Z) {
-            addArenaBox(1.8, SECOND_FLOOR_Y, 1.8, px, SECOND_FLOOR_Y / 2, pz, frameMat);
-          }
+        // Support Columns holding up the 2F Galleries
+        const colPositions = [
+          [-26, 15], [-26, -15], [-48, 15], [-48, -15],
+          [26, 15], [26, -15], [48, 15], [48, -15]
+        ];
+        for (const [cx, cz] of colPositions) {
+          addArenaBox(2.2, SECOND_FLOOR_Y - 0.55, 2.2, cx, (SECOND_FLOOR_Y - 0.55) / 2, cz, frameMat);
         }
 
-        // 1F Underpass Radianite Cover Boxes under the West & East 2F Galleries
-        addArenaBox(5.0, 2.2, 2.2, -37, 1.1, 9, radianiteMat);
-        addArenaBox(5.0, 2.2, 2.2, -37, 1.1, -9, radianiteMat);
-        addArenaBox(5.0, 2.2, 2.2, 37, 1.1, 9, radianiteMat);
-        addArenaBox(5.0, 2.2, 2.2, 37, 1.1, -9, radianiteMat);
+        // 1F Underpass Radianite Cover Boxes under West & East 2F Decks
+        addArenaBox(4.2, 2.2, 2.8, -37, 1.1, 0, radianiteMat);
+        addArenaBox(4.2, 2.2, 2.8, 37, 1.1, 0, radianiteMat);
 
-        // 4. 2ND FLOOR (2F · Y = 4.2m) WEST GALLERY, EAST GALLERY & CENTRAL SKYBRIDGE
-        const SLAB_THICK = 0.5;
-        const SLAB_Y = SECOND_FLOOR_Y - SLAB_THICK / 2;
+        // ======================================================================
+        // 2F SECOND FLOOR GALLERIES, SKYBRIDGE & 4 STAIR RAMPS (Y = 4.2m)
+        // ======================================================================
+        const SLAB_THICK = 0.55;
+        const SLAB_CENTER_Y = SECOND_FLOOR_Y - SLAB_THICK / 2;
 
-        // West 2F Upper Gallery (X = -49 to -25, Z = -20 to +20)
-        addArenaBox(24, SLAB_THICK, 40, -37, SLAB_Y, 0, upperDeckMat);
-        // East 2F Upper Gallery (X = +25 to +49, Z = -20 to +20)
-        addArenaBox(24, SLAB_THICK, 40, 37, SLAB_Y, 0, upperDeckMat);
-        // Central 2F Overpass Skybridge connecting West 2F and East 2F (X = -25 to +25, Z = -5 to +5)
-        addArenaBox(50, SLAB_THICK, 10, 0, SLAB_Y, 0, upperDeckMat);
+        // West 2F Gallery Deck (X = -37, W = 26, Z = -18..+18)
+        addArenaBox(26, SLAB_THICK, 36, -37, SLAB_CENTER_Y, 0, secondFloorDeckMat);
+        // East 2F Gallery Deck (X = +37, W = 26, Z = -18..+18)
+        addArenaBox(26, SLAB_THICK, 36, 37, SLAB_CENTER_Y, 0, secondFloorDeckMat);
+        // Central 2F Skybridge connecting West & East 2F Galleries over Mid Plaza (Z = -5..+5)
+        addArenaBox(48, SLAB_THICK, 10, 0, SLAB_CENTER_Y, 0, secondFloorDeckMat);
 
-        // 2F Chest-High Tactical Railings & Cover Walls
-        const RAIL_H = 1.05;
-        const RAIL_Y = SECOND_FLOOR_Y + RAIL_H / 2;
+        // 2F Chest-High Tactical Railings & Head-Peek Cover
+        // Inner ledges of West & East 2F Decks overlooking 1F Mid
+        addArenaBox(1.1, 1.05, 13, -24.5, SECOND_FLOOR_Y + 0.525, 11.5, coverMat);
+        addArenaBox(1.1, 1.05, 13, -24.5, SECOND_FLOOR_Y + 0.525, -11.5, coverMat);
+        addArenaBox(1.1, 1.05, 13, 24.5, SECOND_FLOOR_Y + 0.525, 11.5, coverMat);
+        addArenaBox(1.1, 1.05, 13, 24.5, SECOND_FLOOR_Y + 0.525, -11.5, coverMat);
 
-        // West 2F Inner Edge Railing
-        addArenaBox(0.8, RAIL_H, 14, -25.4, RAIL_Y, 12.5, coverMat);
-        addArenaBox(0.8, RAIL_H, 14, -25.4, RAIL_Y, -12.5, coverMat);
-        // East 2F Inner Edge Railing
-        addArenaBox(0.8, RAIL_H, 14, 25.4, RAIL_Y, 12.5, coverMat);
-        addArenaBox(0.8, RAIL_H, 14, 25.4, RAIL_Y, -12.5, coverMat);
+        // Skybridge Parapets (North & South edges of the 2F Skybridge)
+        addArenaBox(46, 1.0, 0.9, 0, SECOND_FLOOR_Y + 0.5, 4.55, coverMat);
+        addArenaBox(46, 1.0, 0.9, 0, SECOND_FLOOR_Y + 0.5, -4.55, coverMat);
+        // Central 2F Skybridge Radianite Cover Block
+        addArenaBox(3.4, 2.2, 3.4, 0, SECOND_FLOOR_Y + 1.1, 0, radianiteMat);
 
-        // Central 2F Skybridge Railings overlooking 1F Mid Plaza
-        addArenaBox(48, RAIL_H, 0.8, 0, RAIL_Y, 4.6, accentGoldMat);
-        addArenaBox(48, RAIL_H, 0.8, 0, RAIL_Y, -4.6, accentGoldMat);
-        // 2F Skybridge Center Radianite Pillar Cover
-        addArenaBox(3.2, 2.2, 2.4, -11, SECOND_FLOOR_Y + 1.1, 0, radianiteMat);
-        addArenaBox(3.2, 2.2, 2.4, 11, SECOND_FLOOR_Y + 1.1, 0, radianiteMat);
+        // 2F Gallery Side Cover Crates
+        addArenaBox(3.6, 1.35, 2.2, -39, SECOND_FLOOR_Y + 0.675, 11, accentGoldMat);
+        addArenaBox(3.6, 1.35, 2.2, -39, SECOND_FLOOR_Y + 0.675, -11, accentGoldMat);
+        addArenaBox(3.6, 1.35, 2.2, 39, SECOND_FLOOR_Y + 0.675, 11, accentGoldMat);
+        addArenaBox(3.6, 1.35, 2.2, 39, SECOND_FLOOR_Y + 0.675, -11, accentGoldMat);
 
-        // 2F West & East Gallery Side Covers
-        addArenaBox(6.0, 2.2, 1.8, -37, SECOND_FLOOR_Y + 1.1, 8, coverMat);
-        addArenaBox(6.0, 2.2, 1.8, -37, SECOND_FLOOR_Y + 1.1, -8, coverMat);
-        addArenaBox(6.0, 2.2, 1.8, 37, SECOND_FLOOR_Y + 1.1, 8, coverMat);
-        addArenaBox(6.0, 2.2, 1.8, 37, SECOND_FLOOR_Y + 1.1, -8, coverMat);
+        // 4 Wide Stair Ramps connecting 1F (Y = 0) <-> 2F (Y = 4.2m)
+        // Blue Side (+Z: Z = +36 up to Z = +18)
+        addStairRamp(-37, 9.5, 36, 18, 0, SECOND_FLOOR_Y, frameMat);
+        addStairRamp(37, 9.5, 36, 18, 0, SECOND_FLOOR_Y, frameMat);
+        // Red Side (-Z: Z = -36 up to Z = -18)
+        addStairRamp(-37, 9.5, -36, -18, 0, SECOND_FLOOR_Y, frameMat);
+        addStairRamp(37, 9.5, -36, -18, 0, SECOND_FLOOR_Y, frameMat);
 
-        // 5. FOUR WIDE STAIRCASE RAMPS CONNECTING 1F (0.0m) <-> 2F (4.2m)
-        // South-West Ramp (Blue Left -> West 2F)
-        addRamp(8.5, -37, 36, 20, 0, SECOND_FLOOR_Y, frameMat);
-        // North-West Ramp (Red Right -> West 2F)
-        addRamp(8.5, -37, -36, -20, 0, SECOND_FLOOR_Y, frameMat);
-        // South-East Ramp (Blue Right -> East 2F)
-        addRamp(8.5, 37, 36, 20, 0, SECOND_FLOOR_Y, frameMat);
-        // North-East Ramp (Red Left -> East 2F)
-        addRamp(8.5, 37, -36, -20, 0, SECOND_FLOOR_Y, frameMat);
-
-        // 6. 1F & 2F VALORANT TDM ORBS
-        addTdmOrb(-20, 0, 0, 'heal');
-        addTdmOrb(20, 0, 0, 'heal');
-        addTdmOrb(-37, SECOND_FLOOR_Y, 0, 'overdrive');
-        addTdmOrb(37, SECOND_FLOOR_Y, 0, 'overdrive');
+        // 1F & 2F VALORANT TDM RECOVERY ORBS
+        addTdmOrb(-16, 0, 0, 'heal');
+        addTdmOrb(16, 0, 0, 'heal');
+        addTdmOrb(-42, SECOND_FLOOR_Y, 0, 'overdrive');
+        addTdmOrb(42, SECOND_FLOOR_Y, 0, 'overdrive');
 
         buildCitySkylineBelow();
       }
@@ -1153,7 +1336,7 @@
       buildTwoStoryValorantTdmArena();
 
       // ==========================================================================
-      // 6. COLLISION, LINE OF SIGHT & SPAWN POINTS
+      // 6. COLLISION, LINE OF SIGHT & SPAWN POINTS (INSIDE ENCLOSED SPAWN ROOMS)
       // ==========================================================================
       const BLUE_SPAWNS = [
         new THREE.Vector3(0, 0, 51),
@@ -1169,13 +1352,14 @@
       function getFloorHeightAt(x, z, currentY) {
         let floorY = 0;
         for (const r of rampZones) {
-          if (x >= r.minX && x <= r.maxX) {
+          if (x >= r.minX - 0.3 && x <= r.maxX + 0.3) {
             const minZ = Math.min(r.zStart, r.zEnd);
             const maxZ = Math.max(r.zStart, r.zEnd);
-            if (z >= minZ && z <= maxZ) {
-              const t = (z - r.zStart) / (r.zEnd - r.zStart);
+            if (z >= minZ - 0.3 && z <= maxZ + 0.3) {
+              const rawT = (z - r.zStart) / (r.zEnd - r.zStart);
+              const t = Math.max(0, Math.min(1, rawT));
               const ry = r.yStart + t * (r.yEnd - r.yStart);
-              if (ry > floorY && currentY >= ry - 0.75) {
+              if (ry > floorY && currentY >= ry - 0.85) {
                 floorY = ry;
               }
             }
@@ -1183,7 +1367,7 @@
         }
         for (const box of colliders) {
           if (x >= box.minX - 0.35 && x <= box.maxX + 0.35 && z >= box.minZ - 0.35 && z <= box.maxZ + 0.35) {
-            if (box.maxY <= 7.5 && currentY >= box.maxY - 0.45 && box.maxY > floorY) {
+            if (box.maxY <= 8.5 && currentY >= box.maxY - 0.55 && box.maxY > floorY) {
               floorY = box.maxY;
             }
           }
@@ -1201,7 +1385,7 @@
         const activeBoxes = state.barrierActive ? [...colliders, ...barrierColliders] : colliders;
 
         for (const b of activeBoxes) {
-          if (pos.y + height <= b.minY + 0.05 || pos.y >= b.maxY - 0.12) continue;
+          if (pos.y + height <= b.minY + 0.05 || pos.y >= b.maxY - 0.14) continue;
           const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
           const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
           const dx = pos.x - closestX;
@@ -1283,7 +1467,7 @@
       }
 
       // ==========================================================================
-      // 7. CHARACTER MESHES, BOTS, TRACERS & COMBAT
+      // 7. CHARACTER MESHES, BOTS (1F + 2F PATHING), TRACERS & COMBAT
       // ==========================================================================
       const bots = [];
       const tracers = [];
@@ -1537,6 +1721,7 @@
           }
         }
         player.reloading = false;
+        rebuildRightHandViewmodel(getCurrentWeapon().id);
         updateHUD();
       }
 
@@ -1551,6 +1736,7 @@
         player.slotIndex = slotIdx;
         player.reloading = false;
         document.getElementById('reload-badge').classList.add('hidden');
+        rebuildRightHandViewmodel(w.id);
         updateHUD();
       }
 
@@ -1629,6 +1815,12 @@
 
         sound.playShoot(w.id);
         player.crosshairSpread = Math.min(26, player.crosshairSpread + (player.crouching ? 5.5 : 9));
+        if (w.melee) {
+          viewmodelSlashTimer = 0.26;
+        } else {
+          viewmodelRecoil = 1.0;
+          muzzleFlashTimer = 0.045;
+        }
         updateHUD();
 
         const origin = camera.position.clone();
@@ -1643,7 +1835,7 @@
           });
         }
 
-        const effectiveSpread = player.crouching ? w.spread * 0.65 : w.spread;
+        const effectiveSpread = w.spread * (player.crouching ? 0.65 : 1.0);
 
         for (let p = 0; p < w.pellets; p++) {
           const dir = baseDir.clone();
@@ -1830,30 +2022,27 @@
         }
       }
 
-      function getBotFloorNavigationPoint(botPos, targetPos) {
-        const botOn2F = botPos.y >= 3.2;
-        const targetOn2F = targetPos.y >= 3.2;
-        if (botOn2F === targetOn2F) {
-          return targetPos;
-        }
+      function getBotFloorNavigationWaypoint(botPos, targetPos) {
+        const botOn2F = botPos.y >= 2.2;
+        const targetOn2F = targetPos.y >= 2.2;
+        if (botOn2F === targetOn2F) return targetPos;
 
-        const rampEntries = [
-          new THREE.Vector3(-37, botOn2F ? SECOND_FLOOR_Y : 0, botOn2F ? 19 : 37),
-          new THREE.Vector3(-37, botOn2F ? SECOND_FLOOR_Y : 0, botOn2F ? -19 : -37),
-          new THREE.Vector3(37, botOn2F ? SECOND_FLOOR_Y : 0, botOn2F ? 19 : 37),
-          new THREE.Vector3(37, botOn2F ? SECOND_FLOOR_Y : 0, botOn2F ? -19 : -37)
-        ];
-
-        let bestRamp = rampEntries[0];
-        let bestScore = Infinity;
-        for (const rp of rampEntries) {
-          const score = botPos.distanceTo(rp) + rp.distanceTo(targetPos) * 0.65;
-          if (score < bestScore) {
-            bestScore = score;
-            bestRamp = rp;
+        const sideX = botPos.x >= 0 ? 37 : -37;
+        if (!botOn2F && targetOn2F) {
+          const southRampZ = 37;
+          const northRampZ = -37;
+          const useSouth = Math.abs(botPos.z - southRampZ) <= Math.abs(botPos.z - northRampZ);
+          if (useSouth) {
+            return botPos.z > 24 ? new THREE.Vector3(sideX, 0, 22) : new THREE.Vector3(sideX, SECOND_FLOOR_Y, 16);
+          } else {
+            return botPos.z < -24 ? new THREE.Vector3(sideX, 0, -22) : new THREE.Vector3(sideX, SECOND_FLOOR_Y, -16);
           }
+        } else {
+          const southExitZ = 20;
+          const northExitZ = -20;
+          const useSouth = Math.abs(botPos.z - southExitZ) <= Math.abs(botPos.z - northExitZ);
+          return new THREE.Vector3(sideX, 0, useSouth ? 38 : -38);
         }
-        return bestRamp;
       }
 
       function updateBots(dt) {
@@ -1921,18 +2110,19 @@
             const targetHead = new THREE.Vector3(targetPos.x, targetPos.y + 1.75, targetPos.z);
             const canSee = hasLineOfSight(eyeOrigin, targetChest) || hasLineOfSight(eyeOrigin, targetHead);
 
-            const navTarget = canSee ? targetPos : getBotFloorNavigationPoint(b.pos, targetPos);
-            const toNav = new THREE.Vector3().subVectors(navTarget, b.pos);
-            toNav.y = 0;
-            const navDist = toNav.length();
-            if (navDist > 0.01) toNav.divideScalar(navDist);
+            const navGoal = canSee ? targetPos : getBotFloorNavigationWaypoint(b.pos, targetPos);
+            const toMove = new THREE.Vector3().subVectors(navGoal, b.pos);
+            toMove.y = 0;
+            const moveDist = toMove.length();
+            if (moveDist > 0.01) toMove.divideScalar(moveDist);
 
-            const toEnemy = new THREE.Vector3().subVectors(targetPos, b.pos);
-            toEnemy.y = 0;
-            const horizDist = toEnemy.length();
-            if (horizDist > 0.01) toEnemy.divideScalar(horizDist);
-
-            b.yaw = canSee ? Math.atan2(toEnemy.x, toEnemy.z) : Math.atan2(toNav.x, toNav.z);
+            const toLook = new THREE.Vector3().subVectors(canSee ? targetPos : navGoal, b.pos);
+            toLook.y = 0;
+            const horizDist = toLook.length();
+            if (horizDist > 0.01) {
+              toLook.divideScalar(horizDist);
+              b.yaw = Math.atan2(toLook.x, toLook.z);
+            }
 
             b.strafeTimer -= dt;
             if (b.strafeTimer <= 0) {
@@ -1945,15 +2135,16 @@
 
             let forwardFactor = 0;
             if (!canSee) {
-              forwardFactor = 0.92;
+              forwardFactor = 0.9;
             } else if (horizDist > 22) {
               forwardFactor = 0.72;
             } else if (horizDist < 9) {
               forwardFactor = -0.45;
             }
 
-            const desiredVx = toNav.x * forwardFactor * moveSpeed + rightVec.x * b.strafeDir * (canSee ? 4.4 : 4.2);
-            const desiredVz = toNav.z * forwardFactor * moveSpeed + rightVec.z * b.strafeDir * (canSee ? 4.4 : 4.2);
+            const strafeScale = canSee ? 4.4 : 2.2;
+            const desiredVx = toMove.x * forwardFactor * moveSpeed + rightVec.x * b.strafeDir * strafeScale;
+            const desiredVz = toMove.z * forwardFactor * moveSpeed + rightVec.z * b.strafeDir * strafeScale;
 
             b.vel.x += (desiredVx - b.vel.x) * Math.min(1, dt * 8);
             b.vel.z += (desiredVz - b.vel.z) * Math.min(1, dt * 8);
@@ -1963,7 +2154,7 @@
             resolveHorizontalCollisions(b.pos, 0.55, 1.9);
 
             b.stuckTimer += dt;
-            if (b.stuckTimer >= 0.32) {
+            if (b.stuckTimer >= 0.34) {
               const moved = b.pos.distanceTo(b.lastCheckPos);
               if (moved < 0.45) {
                 b.strafeDir *= -1;
@@ -1977,7 +2168,7 @@
             }
 
             b.fireCooldown -= dt;
-            if (canSee && b.fireCooldown <= 0 && horizDist < 125) {
+            if (canSee && b.fireCooldown <= 0 && horizDist < 120) {
               b.fireCooldown = Math.max(0.18, b.weapon.fireRate * 1.65);
 
               const shootStart = new THREE.Vector3(b.pos.x, b.pos.y + 1.45, b.pos.z);
@@ -2041,12 +2232,12 @@
             continue;
           }
           orb.mesh.rotation.y = now * 0.0025;
-          orb.mesh.position.y = orb.y + 1.25 + Math.sin(now * 0.004) * 0.18;
+          orb.mesh.position.y = orb.yBase + 1.25 + Math.sin(now * 0.004) * 0.18;
 
           if (player.alive && state.phase === 'playing' && !state.barrierActive) {
-            const horizDist = Math.hypot(player.pos.x - orb.x, player.pos.z - orb.z);
-            const vertDist = Math.abs(player.pos.y - orb.y);
-            if (horizDist < 1.65 && vertDist < 1.5) {
+            const dist = Math.hypot(player.pos.x - orb.x, player.pos.z - orb.z);
+            const heightDiff = Math.abs(player.pos.y - orb.yBase);
+            if (dist < 1.65 && heightDiff < 1.8) {
               orb.cooldown = 15;
               orb.mesh.visible = false;
               sound.playReload();
@@ -2110,7 +2301,7 @@
       }
 
       // ==========================================================================
-      // 8. PLAYER MOVEMENT (WITH SHIFT CROUCH), PRECISION AUTO-FIRE & HUD UPDATES
+      // 8. PLAYER MOVEMENT (SHIFT = CROUCH), PRECISION AUTO-FIRE & HUD UPDATES
       // ==========================================================================
       const keys = {};
       let isLeftMouseDown = false;
@@ -2185,16 +2376,18 @@
       document.addEventListener('pointerlockchange', () => {
         const locked = document.pointerLockElement === canvas;
         state.isPointerLocked = locked;
+        const cursorBanner = document.getElementById('cursor-unlocked-banner');
         if (locked) {
           state.pointerLockIgnoreUntil = performance.now() + 80;
           document.getElementById('menu-overlay').classList.add('hidden');
-        } else if (state.phase === 'playing' && !state.weaponPickerOpen) {
+          if (cursorBanner) cursorBanner.classList.add('hidden');
+        } else if (state.phase === 'playing') {
+          // ESC only unlocks the mouse cursor and stays in the match (does NOT open lobby)
           isLeftMouseDown = false;
           isRightMouseDown = false;
-          document.getElementById('menu-subtitle').textContent = '일시정지됨 · 팀 인원 변경 또는 화면 클릭으로 복귀';
-          document.getElementById('start-btn').textContent = '전투 계속하기 (RESUME)';
-          document.getElementById('reset-match-btn').classList.remove('hidden');
-          document.getElementById('menu-overlay').classList.remove('hidden');
+          if (!state.weaponPickerOpen && cursorBanner) {
+            cursorBanner.classList.remove('hidden');
+          }
         }
       });
 
@@ -2222,6 +2415,7 @@
         player.slotIndex = idx;
         player.reloading = false;
         document.getElementById('reload-badge').classList.add('hidden');
+        rebuildRightHandViewmodel(getCurrentWeapon().id);
         updateHUD();
       }
 
@@ -2269,7 +2463,10 @@
       }
 
       function updatePlayer(dt) {
-        if (state.phase !== 'playing') return;
+        if (state.phase !== 'playing') {
+          viewmodelGroup.visible = false;
+          return;
+        }
 
         if (!Number.isFinite(player.yaw)) player.yaw = 0;
         if (!Number.isFinite(player.pitch)) player.pitch = 0;
@@ -2278,6 +2475,7 @@
         }
 
         if (!player.alive) {
+          viewmodelGroup.visible = false;
           const aliveAllies = bots.filter(b => b.team === 'ally' && b.alive);
           if (aliveAllies.length > 0) {
             state.spectateIndex = state.spectateIndex % aliveAllies.length;
@@ -2291,6 +2489,8 @@
           return;
         }
 
+        viewmodelGroup.visible = true;
+
         const w = getCurrentWeapon();
         const slot = player.slotStates[player.slotIndex];
 
@@ -2300,9 +2500,7 @@
           player.reloadTimer -= dt;
           if (player.reloadTimer <= 0) {
             player.reloading = false;
-            // Valorant Magazine-Discard Reload Mechanism:
-            // Old remaining bullets in slot.ammo are discarded/thrown away,
-            // and a fresh magazine is drawn from slot.reserveAmmo (m).
+            // Valorant Magazine-Discard Reload Mechanism
             const bulletsToLoad = Math.min(w.magSize, slot.reserveAmmo);
             slot.ammo = bulletsToLoad;
             slot.reserveAmmo = Math.max(0, slot.reserveAmmo - bulletsToLoad);
@@ -2311,6 +2509,7 @@
           }
         }
 
+        // Precision Crosshair Target Detection
         const isTouchingEnemy = checkCrosshairOnEnemy();
         player.aimingAtEnemy = isTouchingEnemy;
 
@@ -2321,6 +2520,7 @@
 
         // Shift = Hold to Crouch (웅크리기)
         player.crouching = !state.weaponPickerOpen && Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+        let isMoving = false;
 
         if (!state.weaponPickerOpen) {
           if (state.autoFire && isTouchingEnemy && player.fireCooldown <= 0 && !player.reloading) {
@@ -2342,12 +2542,16 @@
           const moveVec = new THREE.Vector3()
             .addScaledVector(forward, moveF)
             .addScaledVector(right, moveR);
-          if (moveVec.lengthSq() > 0) moveVec.normalize();
+          if (moveVec.lengthSq() > 0) {
+            moveVec.normalize();
+            isMoving = true;
+          }
 
           const speed = player.crouching ? 4.8 : (isRightMouseDown ? 6.2 : 9.6);
           player.pos.addScaledVector(moveVec, speed * dt);
         }
 
+        // Gravity & Floor (1F Y=0 or 2F Y=4.2m + Stair Ramps)
         const floorY = getFloorHeightAt(player.pos.x, player.pos.z, player.pos.y);
         if (player.pos.y > floorY + 0.02 || player.vel.y > 0) {
           player.vel.y -= 24 * dt;
@@ -2366,20 +2570,22 @@
           player.jumpsUsed = 0;
         }
 
-        const bodyHeight = player.crouching ? 1.25 : 1.9;
-        resolveHorizontalCollisions(player.pos, 0.55, bodyHeight);
+        const colliderH = player.crouching ? 1.25 : 1.9;
+        resolveHorizontalCollisions(player.pos, 0.55, colliderH);
 
+        // Update 1F / 2F Floor Status Badge in HUD
         const floorBadge = document.getElementById('floor-status-badge');
-        if (player.pos.y >= 3.2) {
-          floorBadge.textContent = player.crouching ? '2F · 2층 (웅크림)' : '2F · 2층';
+        if (player.pos.y >= 2.2) {
+          floorBadge.textContent = '2F · 2층';
           floorBadge.className = 'px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-[11px] font-black text-amber-300';
         } else {
-          floorBadge.textContent = player.crouching ? '1F · 1층 (웅크림)' : '1F · 1층';
+          floorBadge.textContent = '1F · 1층';
           floorBadge.className = 'px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-[11px] font-black text-sky-300';
         }
 
+        // Smooth Crouch Eye Height Transition
         const targetEyeHeight = player.crouching ? 1.05 : 1.72;
-        player.currentEyeHeight += (targetEyeHeight - player.currentEyeHeight) * Math.min(1, dt * 16);
+        player.currentEyeHeight += (targetEyeHeight - player.currentEyeHeight) * Math.min(1, dt * 15);
         camera.position.set(player.pos.x, player.pos.y + player.currentEyeHeight, player.pos.z);
         camera.rotation.y = player.yaw;
         camera.rotation.x = player.pitch;
@@ -2390,8 +2596,55 @@
           camera.updateProjectionMatrix();
         }
 
+        // Update Right-Hand Weapon Viewmodel Sway, ADS, Recoil, Slash & Reload
+        rebuildRightHandViewmodel(w.id);
+        if (isMoving && player.grounded) {
+          viewmodelBobTime += dt * (player.crouching ? 6.5 : 10.5);
+        } else {
+          viewmodelBobTime += dt * 1.8;
+        }
+        const bobAmp = isMoving && player.grounded ? (isRightMouseDown ? 0.003 : 0.011) : 0.002;
+        const bobX = Math.cos(viewmodelBobTime) * bobAmp;
+        const bobY = Math.abs(Math.sin(viewmodelBobTime)) * bobAmp;
+
+        viewmodelRecoil = Math.max(0, viewmodelRecoil - dt * 7.5);
+        if (viewmodelSlashTimer > 0) {
+          viewmodelSlashTimer = Math.max(0, viewmodelSlashTimer - dt);
+        }
+        if (muzzleFlashTimer > 0) {
+          muzzleFlashTimer = Math.max(0, muzzleFlashTimer - dt);
+          if (muzzleFlashMesh) {
+            muzzleFlashMesh.visible = true;
+            muzzleFlashMesh.rotation.z += dt * 45;
+          }
+        } else if (muzzleFlashMesh) {
+          muzzleFlashMesh.visible = false;
+        }
+
+        const isAds = isRightMouseDown && !state.weaponPickerOpen && !w.melee;
+        const baseX = isAds ? 0.0 : 0.30;
+        const baseY = isAds ? -0.185 : -0.26;
+        const baseZ = isAds ? -0.36 : -0.48;
+
+        const slashProgress = viewmodelSlashTimer > 0 ? Math.sin((1 - viewmodelSlashTimer / 0.26) * Math.PI) : 0;
+        const reloadTilt = player.reloading ? -0.55 : 0;
+        const reloadDrop = player.reloading ? -0.12 : 0;
+
+        const desiredVmX = baseX + bobX - slashProgress * 0.24;
+        const desiredVmY = baseY - bobY + reloadDrop + slashProgress * 0.06;
+        const desiredVmZ = baseZ + viewmodelRecoil * 0.085 - slashProgress * 0.14;
+
+        viewmodelGroup.position.x += (desiredVmX - viewmodelGroup.position.x) * Math.min(1, dt * 18);
+        viewmodelGroup.position.y += (desiredVmY - viewmodelGroup.position.y) * Math.min(1, dt * 18);
+        viewmodelGroup.position.z += (desiredVmZ - viewmodelGroup.position.z) * Math.min(1, dt * 18);
+
+        viewmodelGroup.rotation.x = viewmodelRecoil * 0.18 + reloadTilt - slashProgress * 0.35;
+        viewmodelGroup.rotation.y = slashProgress * 0.85;
+        viewmodelGroup.rotation.z = player.reloading ? 0.35 : slashProgress * 0.45;
+
         player.crosshairSpread = Math.max(0, player.crosshairSpread - dt * 45);
-        const gap = (player.crouching ? 4.5 : 6) + player.crosshairSpread;
+        const baseGap = player.crouching ? 4 : 6;
+        const gap = baseGap + player.crosshairSpread;
         document.getElementById('ch-top').style.bottom = `${gap}px`;
         document.getElementById('ch-bottom').style.top = `${gap}px`;
         document.getElementById('ch-left').style.right = `${gap}px`;
@@ -2473,6 +2726,7 @@
         state.credits = 2000;
         state.barrierActive = false;
         state.weaponPickerOpen = false;
+        viewmodelGroup.visible = false;
         document.getElementById('ally-score').textContent = '0';
         document.getElementById('enemy-score').textContent = '0';
         state.phase = 'menu';
@@ -2483,6 +2737,7 @@
 
         document.getElementById('hud').classList.add('hidden');
         document.getElementById('crosshair').classList.add('hidden');
+        document.getElementById('cursor-unlocked-banner').classList.add('hidden');
         document.getElementById('loadout-overlay').classList.add('hidden');
         document.getElementById('menu-subtitle').textContent = '1층·2층 복층 발로란트 난투 전장 · 스폰 5초 대기 후 방어막 해제 · 3선승제';
         document.getElementById('start-btn').textContent = 'PLAY MATCH (경기장 입장 · 무기 선택)';
@@ -2495,6 +2750,7 @@
         state.roundTimeLeft = 90;
 
         document.getElementById('menu-overlay').classList.add('hidden');
+        document.getElementById('cursor-unlocked-banner').classList.add('hidden');
         document.getElementById('hud').classList.remove('hidden');
         document.getElementById('crosshair').classList.remove('hidden');
         document.getElementById('round-num').textContent = `ROUND ${state.round}`;
@@ -2530,6 +2786,7 @@
           try { document.exitPointerLock(); } catch (e) {}
         }
 
+        document.getElementById('cursor-unlocked-banner').classList.add('hidden');
         document.getElementById('shop-feedback-msg').classList.add('hidden');
         document.getElementById('loadout-overlay').classList.remove('hidden');
         renderInArenaWeaponPickerUI();
@@ -2660,6 +2917,7 @@
               equipWeaponInSlot(1, w.id);
               state.selectedLoadout[2] = 'karambit';
               player.slotIndex = 0;
+              rebuildRightHandViewmodel(getCurrentWeapon().id);
               closeInArenaWeaponPicker(true);
             }
           });
@@ -2668,7 +2926,8 @@
       }
 
       // ==========================================================================
-      // 10. MULTIPLAYER LOBBY (NATIVE BROADCAST + STORAGE SYNC, 3-MIN COUNTDOWN)
+      // 10. MULTIPLAYER LOBBY (3-MIN COUNTDOWN, SKIP WAIT & HOST TEAM ASSIGNMENT)
+      //     Uses native BroadcastChannel + localStorage event sync (zero CDN risk)
       // ==========================================================================
       function showPvpMessage(text, isError = false) {
         const box = document.getElementById('pvp-message-box');
@@ -2686,8 +2945,10 @@
       }
 
       function sendP2pPacket(payload) {
+        if (!state.roomCode) return;
         const msg = {
           ...payload,
+          roomCode: state.roomCode,
           senderId: currentUserId,
           msgId: currentUserId + '_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7)
         };
@@ -2695,13 +2956,18 @@
         if (state.pvpChannel) {
           try { state.pvpChannel.postMessage(msg); } catch (e) {}
         }
-
-        if (state.roomCode) {
-          try {
-            localStorage.setItem('rivals_tower_pkt_' + state.roomCode, JSON.stringify(msg));
-          } catch (e) {}
-        }
+        try {
+          localStorage.setItem('rivals_tower_pkt_' + state.roomCode, JSON.stringify(msg));
+        } catch (e) {}
       }
+
+      window.addEventListener('storage', (ev) => {
+        if (!state.roomCode || ev.key !== 'rivals_tower_pkt_' + state.roomCode || !ev.newValue) return;
+        try {
+          const parsed = JSON.parse(ev.newValue);
+          handleIncomingP2pPacket(parsed);
+        } catch (e) {}
+      });
 
       function formatWaitClock(sec) {
         const s = Math.max(0, sec);
@@ -2864,6 +3130,8 @@
         }, 1000);
       }
 
+      let guestJoinResolve = null;
+
       function handleIncomingP2pPacket(msg) {
         if (!msg || msg.senderId === currentUserId) return;
         if (state.pvpSeenPackets.has(msg.msgId)) return;
@@ -2907,6 +3175,11 @@
         }
 
         if (msg.type === 'join_rejected' && msg.targetId === currentUserId && state.phase === 'menu') {
+          if (guestJoinResolve) {
+            const fn = guestJoinResolve;
+            guestJoinResolve = null;
+            fn({ ok: false, errMsg: msg.reason || '방 입장에 거절당했습니다.' });
+          }
           leavePvpRoom();
           showPvpMessage(msg.reason || '방 입장에 거절당했습니다.', true);
           return;
@@ -2916,6 +3189,11 @@
           state.pvpTeamSize = msg.teamSize || 1;
           state.pvpWaitSecondsLeft = msg.waitSecondsLeft || 0;
           state.pvpParticipants = msg.participants || [];
+          if (guestJoinResolve) {
+            const fn = guestJoinResolve;
+            guestJoinResolve = null;
+            fn({ ok: true });
+          }
           renderPvpLobbyRoster();
           return;
         }
@@ -3027,22 +3305,33 @@
         }
       }
 
-      function bindRoomTransport(pin) {
+      function setupP2pChannelsForHost(pin) {
         if (typeof BroadcastChannel !== 'undefined') {
           state.pvpChannel = new BroadcastChannel('rivals_tower_pvp_' + pin);
           state.pvpChannel.onmessage = (ev) => handleIncomingP2pPacket(ev.data);
         }
       }
 
-      window.addEventListener('storage', (ev) => {
-        if (!state.roomCode) return;
-        if (ev.key === 'rivals_tower_pkt_' + state.roomCode && ev.newValue) {
-          try {
-            const msg = JSON.parse(ev.newValue);
-            handleIncomingP2pPacket(msg);
-          } catch (e) {}
-        }
-      });
+      function connectP2pAsGuest(pin, nickname) {
+        return new Promise((resolve) => {
+          guestJoinResolve = resolve;
+
+          if (typeof BroadcastChannel !== 'undefined') {
+            state.pvpChannel = new BroadcastChannel('rivals_tower_pvp_' + pin);
+            state.pvpChannel.onmessage = (ev) => handleIncomingP2pPacket(ev.data);
+          }
+
+          sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname });
+
+          setTimeout(() => {
+            if (guestJoinResolve) {
+              const fn = guestJoinResolve;
+              guestJoinResolve = null;
+              fn({ ok: false, errMsg: '해당 PIN의 대기방을 찾을 수 없습니다. 같은 브라우저 다른 탭에서 방을 먼저 생성했는지 확인해주세요.' });
+            }
+          }, 2500);
+        });
+      }
 
       function createPvpRoom() {
         sound.init();
@@ -3072,11 +3361,11 @@
         document.getElementById('created-room-code').textContent = pin;
         document.getElementById('pvp-message-box').classList.add('hidden');
 
-        bindRoomTransport(pin);
+        setupP2pChannelsForHost(pin);
         startHostWaitCountdown();
       }
 
-      function joinPvpRoom() {
+      async function joinPvpRoom() {
         sound.init();
         sound.playUiClick();
 
@@ -3091,9 +3380,14 @@
         state.roomCode = pin;
         state.pvpRole = 'guest';
         state.pvpSeenPackets.clear();
+        showPvpMessage('방에 연결하는 중입니다...');
 
-        bindRoomTransport(pin);
-        sendP2pPacket({ type: 'join_request', playerId: currentUserId, nickname });
+        const res = await connectP2pAsGuest(pin, nickname);
+        if (!res.ok) {
+          leavePvpRoom();
+          showPvpMessage(res.errMsg || '방 입장에 실패했습니다.', true);
+          return;
+        }
 
         document.getElementById('pvp-entry-controls').classList.add('hidden');
         document.getElementById('pvp-waiting-box').classList.remove('hidden');
@@ -3111,8 +3405,8 @@
           try { state.pvpChannel.close(); } catch (e) {}
           state.pvpChannel = null;
         }
+        guestJoinResolve = null;
         state.pvpRole = null;
-        state.roomCode = '';
         state.pvpParticipants = [];
 
         document.getElementById('pvp-waiting-box').classList.add('hidden');
@@ -3225,6 +3519,7 @@
         sound.playUiClick();
         if (state.phase === 'playing') {
           document.getElementById('menu-overlay').classList.add('hidden');
+          document.getElementById('cursor-unlocked-banner').classList.add('hidden');
           if (!state.weaponPickerOpen && canvas.requestPointerLock) {
             try { canvas.requestPointerLock(); } catch (e) {}
           }
@@ -3236,6 +3531,15 @@
       document.getElementById('reset-match-btn').addEventListener('click', () => {
         sound.playUiClick();
         resetFullMatchToMenu();
+      });
+
+      document.getElementById('open-lobby-btn').addEventListener('click', () => {
+        sound.playUiClick();
+        document.getElementById('cursor-unlocked-banner').classList.add('hidden');
+        document.getElementById('menu-subtitle').textContent = '일시정지됨 · 팀 인원 변경 또는 계속하기로 복귀';
+        document.getElementById('start-btn').textContent = '전투 계속하기 (RESUME)';
+        document.getElementById('reset-match-btn').classList.remove('hidden');
+        document.getElementById('menu-overlay').classList.remove('hidden');
       });
 
       document.getElementById('loadout-back-btn').addEventListener('click', () => {
@@ -3301,7 +3605,7 @@
         try {
           if (state.phase === 'menu') {
             const sway = Math.sin(now * 0.00035);
-            camera.position.set(-14 + sway * 4.5, 8.2, 34 + Math.cos(now * 0.00035) * 1.8);
+            camera.position.set(-14 + sway * 4.5, 8.6, 34 + Math.cos(now * 0.00035) * 1.8);
             camera.lookAt(3 + sway * 3.0, 2.2, -16);
           } else {
             updateSpawnBarriers(dt);
