@@ -277,7 +277,7 @@
             VALORANT TDM · 2-STORY COUNTRYSIDE BARN ARENA (1F & 2F)
           </div>
           <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white mt-2">RIVALS BARN</h1>
-          <p id="menu-subtitle" class="text-xs sm:text-sm text-slate-300 mt-0.5">1층·2층 복층 헛간 전장 · 3가지 게임 규칙 선택 · 5선승제</p>
+          <p id="menu-subtitle" class="text-xs sm:text-sm text-slate-300 mt-0.5">1층·2층 복층 헛간 전장 · 5가지 게임 규칙 선택 · 5선승제</p>
         </div>
         <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80">
           <button id="tab-bot-mode" class="py-2 px-3.5 rounded-xl font-bold text-xs sm:text-sm bg-amber-400 text-slate-950 shadow transition cursor-pointer">
@@ -289,24 +289,32 @@
         </div>
       </div>
 
-      <!-- GAME RULE SELECTOR (ELIMINATION / TIMED KILL RACE / ZONE CONTROL) -->
+      <!-- GAME RULE SELECTOR (5 MODES: ELIMINATION / KILL RACE / ZONE CONTROL / HEADSHOT ONLY / GUN GAME) -->
       <div class="bg-slate-900/80 border border-slate-700/75 rounded-2xl p-4 mb-4">
         <div class="flex items-center justify-between mb-2.5">
-          <span class="text-xs font-extrabold text-amber-300 uppercase tracking-wider">게임 모드 · 라운드 규칙 선택</span>
+          <span class="text-xs font-extrabold text-amber-300 uppercase tracking-wider">게임 모드 · 라운드 규칙 선택 (총 5종)</span>
           <span class="text-[11px] font-black text-emerald-300">먼저 5승 달성 시 승리 (5선승제)</span>
         </div>
-        <div id="match-rule-buttons" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <button data-rule="elimination" class="match-rule-btn p-3 rounded-xl text-left bg-amber-400 text-slate-950 font-extrabold shadow transition cursor-pointer">
-            <div class="text-xs sm:text-sm font-black">💀 섬멸전</div>
-            <div class="text-[11px] opacity-85 mt-0.5">상대 팀 전원 처치 시 승리</div>
+        <div id="match-rule-buttons" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          <button data-rule="elimination" class="match-rule-btn p-2.5 rounded-xl text-left bg-amber-400 text-slate-950 font-extrabold shadow transition cursor-pointer">
+            <div class="text-xs font-black">💀 섬멸전</div>
+            <div class="text-[10px] opacity-85 mt-0.5 leading-snug">상대 팀 전원 처치 시 승리</div>
           </button>
-          <button data-rule="kill_race" class="match-rule-btn p-3 rounded-xl text-left bg-slate-800 text-slate-200 hover:bg-slate-700 font-extrabold transition cursor-pointer">
-            <div class="text-xs sm:text-sm font-black">⚡ 최다 킬전</div>
-            <div class="text-[11px] text-slate-400 mt-0.5">시간 내 더 많이 죽이면 승리</div>
+          <button data-rule="kill_race" class="match-rule-btn p-2.5 rounded-xl text-left bg-slate-800 text-slate-200 hover:bg-slate-700 font-extrabold transition cursor-pointer">
+            <div class="text-xs font-black">⚡ 최다 킬전</div>
+            <div class="text-[10px] text-slate-400 mt-0.5 leading-snug">시간 내 최다 킬 달성 승리</div>
           </button>
-          <button data-rule="zone_control" class="match-rule-btn p-3 rounded-xl text-left bg-slate-800 text-slate-200 hover:bg-slate-700 font-extrabold transition cursor-pointer">
-            <div class="text-xs sm:text-sm font-black">🚩 거점 점령전</div>
-            <div class="text-[11px] text-slate-400 mt-0.5">중앙 구역 100% 차지 시 승리</div>
+          <button data-rule="zone_control" class="match-rule-btn p-2.5 rounded-xl text-left bg-slate-800 text-slate-200 hover:bg-slate-700 font-extrabold transition cursor-pointer">
+            <div class="text-xs font-black">🚩 거점 점령전</div>
+            <div class="text-[10px] text-slate-400 mt-0.5 leading-snug">중앙 구역 100% 차지 승리</div>
+          </button>
+          <button data-rule="headshot_only" class="match-rule-btn p-2.5 rounded-xl text-left bg-slate-800 text-slate-200 hover:bg-slate-700 font-extrabold transition cursor-pointer">
+            <div class="text-xs font-black">🎯 헤드샷 전용</div>
+            <div class="text-[10px] text-slate-400 mt-0.5 leading-snug">몸통 무효 · 헤드 한방 즉사</div>
+          </button>
+          <button data-rule="gun_game" class="match-rule-btn p-2.5 rounded-xl text-left bg-slate-800 text-slate-200 hover:bg-slate-700 font-extrabold transition cursor-pointer">
+            <div class="text-xs font-black">🔫 건 게임</div>
+            <div class="text-[10px] text-slate-400 mt-0.5 leading-snug">킬마다 무기 진화 · 칼킬 승리</div>
           </button>
         </div>
       </div>
@@ -802,13 +810,24 @@
 
       const ALL_WEAPONS = [...PRIMARY_WEAPONS, ...SECONDARY_WEAPONS, MELEE_KARAMBIT];
 
+      const GUN_GAME_LADDER = [
+        'ghost',
+        'sheriff',
+        'spectre',
+        'judge',
+        'phantom',
+        'vandal',
+        'operator',
+        'karambit'
+      ];
+
       // ========================================================================
       // 4. GAME STATE & PLAYER OBJECT
       // ========================================================================
       const state = {
         phase: 'menu', // 'menu' | 'playing' | 'round_end'
         gameMode: 'bot', // 'bot' | 'pvp'
-        matchRule: 'elimination', // 'elimination' | 'kill_race' | 'zone_control'
+        matchRule: 'elimination', // 'elimination' | 'kill_race' | 'zone_control' | 'headshot_only' | 'gun_game'
         botTeamSize: 1,
         pvpTeamSize: 1,
         playerNickname: 'Agent_' + Math.floor(100 + Math.random() * 900),
@@ -823,6 +842,8 @@
         zoneCaptureProgress: 0, // -100 (red) to +100 (blue)
         zoneStatusText: '중립 · 중앙 구역에 진입하세요',
         suddenDeathOvertime: false,
+        playerGunStage: 0,
+        lastHeadshotHintTime: 0,
         credits: 2000,
         roundTimeLeft: 90,
         roundTimerInterval: null,
@@ -1980,8 +2001,10 @@
         floatingBarsLayer.appendChild(hpEl);
 
         const botWeaponPool = ['vandal', 'phantom', 'bulldog', 'spectre'];
-        const chosenId = botWeaponPool[Math.floor(Math.random() * botWeaponPool.length)];
-        const weapon = PRIMARY_WEAPONS.find(w => w.id === chosenId) || PRIMARY_WEAPONS[0];
+        const chosenId = state.matchRule === 'gun_game'
+          ? GUN_GAME_LADDER[0]
+          : botWeaponPool[Math.floor(Math.random() * botWeaponPool.length)];
+        const weapon = ALL_WEAPONS.find(w => w.id === chosenId) || PRIMARY_WEAPONS[0];
 
         const bot = {
           participantId: id,
@@ -1997,6 +2020,7 @@
           alive: true,
           respawnTimer: 0,
           grounded: true,
+          gunStage: 0,
           weapon,
           fireCooldown: 0.35 + Math.random() * 0.35,
           strafeDir: Math.random() < 0.5 ? 1 : -1,
@@ -2084,7 +2108,20 @@
       function getMatchRuleLabel() {
         if (state.matchRule === 'kill_race') return '최다 킬전';
         if (state.matchRule === 'zone_control') return '거점 점령전';
+        if (state.matchRule === 'headshot_only') return '헤드샷 전용전';
+        if (state.matchRule === 'gun_game') return '건 게임';
         return '섬멸전';
+      }
+
+      function getTopGunGameStages() {
+        let blueTop = state.playerGunStage + 1;
+        let redTop = 1;
+        for (const b of bots) {
+          const st = (b.gunStage || 0) + 1;
+          if (b.team === 'ally') blueTop = Math.max(blueTop, st);
+          else redTop = Math.max(redTop, st);
+        }
+        return { blueTop, redTop };
       }
 
       function updateObjectiveHUD() {
@@ -2103,6 +2140,24 @@
           leftEl.textContent = `BLUE 생존 ${aliveBlue}명`;
           centerEl.textContent = '💀 섬멸전 · 전원 처치 시 승리';
           rightEl.textContent = `RED 생존 ${aliveRed}명`;
+        } else if (state.matchRule === 'headshot_only') {
+          barsWrap.classList.add('hidden');
+          const aliveBlue = (player.alive ? 1 : 0) + bots.filter(b => b.team === 'ally' && b.alive).length;
+          const aliveRed = bots.filter(b => b.team === 'enemy' && b.alive).length;
+          leftEl.textContent = `BLUE 생존 ${aliveBlue}명`;
+          centerEl.textContent = '🎯 헤드샷 전용 · 몸통 무효 / 헤드 즉사';
+          rightEl.textContent = `RED 생존 ${aliveRed}명`;
+        } else if (state.matchRule === 'gun_game') {
+          barsWrap.classList.remove('hidden');
+          const totalStages = GUN_GAME_LADDER.length;
+          const { blueTop, redTop } = getTopGunGameStages();
+          const curW = ALL_WEAPONS.find(x => x.id === GUN_GAME_LADDER[state.playerGunStage]) || ALL_WEAPONS[0];
+          leftEl.textContent = `BLUE 최고 ${blueTop}/${totalStages}단계`;
+          centerEl.textContent = `🔫 내 단계 [${state.playerGunStage + 1}/${totalStages}] ${curW.name.split(' ')[0]}`;
+          rightEl.textContent = `RED 최고 ${redTop}/${totalStages}단계`;
+
+          blueBar.style.width = `${Math.min(100, (blueTop / totalStages) * 100)}%`;
+          redBar.style.width = `${Math.min(100, (redTop / totalStages) * 100)}%`;
         } else if (state.matchRule === 'kill_race') {
           barsWrap.classList.remove('hidden');
           leftEl.textContent = `BLUE ${state.blueRoundKills} KILL`;
@@ -2129,7 +2184,34 @@
         const aliveBlue = (player.alive ? 1 : 0) + bots.filter(b => b.team === 'ally' && b.alive).length;
         const aliveRed = bots.filter(b => b.team === 'enemy' && b.alive).length;
         document.getElementById('alive-status').textContent = `BLUE ${aliveBlue} vs RED ${aliveRed}`;
-        if (state.matchRule === 'elimination') updateObjectiveHUD();
+        if (state.matchRule === 'elimination' || state.matchRule === 'headshot_only') updateObjectiveHUD();
+      }
+
+      function applyGunGameStageToPlayer(stageIdx) {
+        const clamped = Math.max(0, Math.min(GUN_GAME_LADDER.length - 1, stageIdx));
+        state.playerGunStage = clamped;
+        const weaponId = GUN_GAME_LADDER[clamped];
+        const w = ALL_WEAPONS.find(x => x.id === weaponId) || ALL_WEAPONS[0];
+
+        state.selectedLoadout[0] = weaponId;
+        state.selectedLoadout[1] = weaponId;
+        state.selectedLoadout[2] = 'karambit';
+        player.slotIndex = w.melee ? 2 : 0;
+
+        for (let i = 0; i < 3; i++) {
+          const sw = ALL_WEAPONS.find(x => x.id === state.selectedLoadout[i]) || ALL_WEAPONS[0];
+          player.slotStates[i] = {
+            ammo: sw.magSize,
+            reserveAmmo: sw.melee ? 999 : sw.magSize * 4,
+            maxReserve: sw.melee ? 999 : sw.magSize * 6
+          };
+        }
+
+        player.reloading = false;
+        document.getElementById('reload-badge').classList.add('hidden');
+        rebuildRightHandViewmodel(weaponId);
+        updateHUD();
+        updateObjectiveHUD();
       }
 
       function spawnRoundEntities() {
@@ -2144,6 +2226,7 @@
         state.zoneCaptureProgress = 0;
         state.zoneStatusText = '중립 · 중앙 구역에 진입하세요';
         state.suddenDeathOvertime = false;
+        state.playerGunStage = 0;
 
         captureZoneGroup.visible = (state.matchRule === 'zone_control');
         setCaptureZoneVisualColor(0xfbbf24);
@@ -2160,7 +2243,11 @@
         player.reloading = false;
         player.fireCooldown = 0.2;
 
-        applyLoadoutToPlayerSlots(true);
+        if (state.matchRule === 'gun_game') {
+          applyGunGameStageToPlayer(0);
+        } else {
+          applyLoadoutToPlayerSlots(true);
+        }
         document.getElementById('spectate-banner').classList.add('hidden');
         document.getElementById('respawn-banner').classList.add('hidden');
         document.getElementById('reload-badge').classList.add('hidden');
@@ -2465,7 +2552,20 @@
           }
 
           if (hitBot) {
-            const dmg = Math.round(w.damage * (isHeadshot ? w.headMult : 1.0));
+            if (state.matchRule === 'headshot_only' && !isHeadshot) {
+              triggerDeflectedHitmarker();
+              sound.playUiClick();
+              const nowMs = performance.now();
+              if (nowMs - state.lastHeadshotHintTime > 1600) {
+                state.lastHeadshotHintTime = nowMs;
+                addKillfeedEntry('HEADSHOT ONLY', '몸통 사격 무효! 머리를 조준하세요!', false);
+              }
+              continue;
+            }
+
+            const dmg = state.matchRule === 'headshot_only'
+              ? 999
+              : Math.round(w.damage * (isHeadshot ? w.headMult : 1.0));
             triggerHitmarker(isHeadshot);
             sound.playHit(isHeadshot);
 
@@ -2521,6 +2621,14 @@
         hm.classList.add('hitmarker-active');
       }
 
+      function triggerDeflectedHitmarker() {
+        const hm = document.getElementById('hitmarker');
+        hm.classList.remove('hidden', 'hitmarker-active');
+        void hm.offsetWidth;
+        hm.querySelectorAll('line').forEach(l => l.setAttribute('stroke', '#94a3b8'));
+        hm.classList.add('hitmarker-active');
+      }
+
       function addKillfeedEntry(killer, victim, isAllyEvent) {
         const feed = document.getElementById('killfeed');
         const item = document.createElement('div');
@@ -2569,8 +2677,34 @@
           updateAliveCountHUD();
           updateObjectiveHUD();
 
-          if (state.matchRule === 'elimination') {
+          if (state.matchRule === 'elimination' || state.matchRule === 'headshot_only') {
             checkRoundEndCondition();
+          } else if (state.matchRule === 'gun_game') {
+            bot.respawnTimer = 2.5;
+            if (attackerName === state.playerNickname) {
+              const nextStage = state.playerGunStage + 1;
+              if (nextStage >= GUN_GAME_LADDER.length) {
+                addKillfeedEntry('GUN GAME', `${state.playerNickname} 최종 카람빗 처치 달성!`, true);
+                endRound('ally');
+                return;
+              }
+              applyGunGameStageToPlayer(nextStage);
+              sound.playBarrierOpen();
+              const nextW = ALL_WEAPONS.find(x => x.id === GUN_GAME_LADDER[nextStage]) || ALL_WEAPONS[0];
+              addKillfeedEntry('LEVEL UP', `[${nextStage + 1}/${GUN_GAME_LADDER.length}] ${nextW.name.split(' ')[0]} 진화!`, true);
+            } else {
+              const killerBot = bots.find(x => x.name === attackerName);
+              if (killerBot) {
+                killerBot.gunStage = (killerBot.gunStage || 0) + 1;
+                if (killerBot.gunStage >= GUN_GAME_LADDER.length) {
+                  endRound(killerBot.team === 'ally' ? 'ally' : 'enemy');
+                  return;
+                }
+                const nextWId = GUN_GAME_LADDER[killerBot.gunStage];
+                killerBot.weapon = ALL_WEAPONS.find(x => x.id === nextWId) || killerBot.weapon;
+                updateObjectiveHUD();
+              }
+            }
           } else {
             bot.respawnTimer = 2.8;
             if (state.matchRule === 'kill_race' && state.suddenDeathOvertime) {
@@ -2588,12 +2722,17 @@
         setTimeout(() => { vig.style.opacity = '0'; }, 180);
 
         let rem = dmg;
-        if (player.shield > 0) {
-          const absorbed = Math.min(player.shield, rem);
-          player.shield -= absorbed;
-          rem -= absorbed;
+        if (state.matchRule === 'headshot_only') {
+          player.shield = 0;
+          player.hp = 0;
+        } else {
+          if (player.shield > 0) {
+            const absorbed = Math.min(player.shield, rem);
+            player.shield -= absorbed;
+            rem -= absorbed;
+          }
+          player.hp = Math.max(0, player.hp - rem);
         }
-        player.hp = Math.max(0, player.hp - rem);
         updateHUD();
 
         if (player.hp <= 0) {
@@ -2609,13 +2748,28 @@
           updateAliveCountHUD();
           updateObjectiveHUD();
 
-          if (state.matchRule === 'elimination') {
+          if (state.matchRule === 'elimination' || state.matchRule === 'headshot_only') {
             const aliveAllies = bots.filter(b => b.team === 'ally' && b.alive);
             if (aliveAllies.length > 0) {
               document.getElementById('spectate-banner').classList.remove('hidden');
               document.getElementById('spectate-target-name').textContent = aliveAllies[0].name;
             }
             checkRoundEndCondition();
+          } else if (state.matchRule === 'gun_game') {
+            const killerBot = bots.find(x => x.name === attackerName);
+            if (killerBot) {
+              killerBot.gunStage = (killerBot.gunStage || 0) + 1;
+              if (killerBot.gunStage >= GUN_GAME_LADDER.length) {
+                endRound('enemy');
+                return;
+              }
+              const nextWId = GUN_GAME_LADDER[killerBot.gunStage];
+              killerBot.weapon = ALL_WEAPONS.find(x => x.id === nextWId) || killerBot.weapon;
+              updateObjectiveHUD();
+            }
+            player.respawnTimer = 2.5;
+            document.getElementById('respawn-banner').classList.remove('hidden');
+            document.getElementById('respawn-seconds-text').textContent = player.respawnTimer.toFixed(1);
           } else {
             player.respawnTimer = 2.8;
             document.getElementById('respawn-banner').classList.remove('hidden');
@@ -2788,13 +2942,13 @@
                   ex: Number(endPt.x.toFixed(2)),
                   ey: Number(endPt.y.toFixed(2)),
                   ez: Number(endPt.z.toFixed(2)),
-                  actualTeam: b.actualTeam
-                });
-              }
-
-              const hitChance = Math.max(0.24, 0.68 - horizDist * 0.0045);
+              const hitChance = state.matchRule === 'headshot_only'
+                ? Math.max(0.08, 0.22 - horizDist * 0.0015)
+                : Math.max(0.24, 0.68 - horizDist * 0.0045);
               if (Math.random() < hitChance) {
-                const botDmg = Math.round(b.weapon.damage * 0.52);
+                const botDmg = state.matchRule === 'headshot_only'
+                  ? 150
+                  : Math.round(b.weapon.damage * 0.52);
                 if (targetEntity === null) {
                   damagePlayer(botDmg, b.name);
                 } else if (state.gameMode === 'pvp' && !targetEntity.isBot && state.pvpRole === 'host') {
@@ -2804,10 +2958,10 @@
                     targetId: targetEntity.participantId,
                     round: state.round,
                     dmg: botDmg,
-                    isHead: false
+                    isHead: state.matchRule === 'headshot_only'
                   });
                 } else {
-                  damageBot(targetEntity, botDmg, false, b.name);
+                  damageBot(targetEntity, botDmg, state.matchRule === 'headshot_only', b.name);
                 }
               }
             }
@@ -2821,8 +2975,8 @@
       function updateRespawnsAndZoneControl(dt) {
         if (state.phase !== 'playing') return;
 
-        // 1. Handle Respawns in Timed Kill Race & Zone Control
-        if (state.matchRule !== 'elimination') {
+        // 1. Handle Respawns in Timed Kill Race, Zone Control & Gun Game
+        if (state.matchRule !== 'elimination' && state.matchRule !== 'headshot_only') {
           if (!player.alive && player.respawnTimer > 0) {
             player.respawnTimer -= dt;
             if (player.respawnTimer <= 0) {
@@ -3013,6 +3167,10 @@
             e.preventDefault();
             sound.init();
             sound.playUiClick();
+            if (state.matchRule === 'gun_game') {
+              addKillfeedEntry('GUN GAME', '건 게임 모드에서는 킬을 올려야 무기가 변경됩니다!', true);
+              return;
+            }
             if (state.weaponPickerOpen) {
               closeInArenaWeaponPicker(true);
             } else {
@@ -3021,9 +3179,11 @@
             return;
           }
 
-          if (e.code === 'Digit1') switchWeaponSlot(0);
-          if (e.code === 'Digit2') switchWeaponSlot(1);
-          if (e.code === 'Digit3') switchWeaponSlot(2);
+          if (state.matchRule !== 'gun_game') {
+            if (e.code === 'Digit1') switchWeaponSlot(0);
+            if (e.code === 'Digit2') switchWeaponSlot(1);
+            if (e.code === 'Digit3') switchWeaponSlot(2);
+          }
           if (e.code === 'KeyR') startReload();
           if (e.code === 'KeyK') toggleAutoFire();
           if (e.code === 'KeyV' && !player.alive) {
@@ -3336,7 +3496,7 @@
       // ========================================================================
       function checkRoundEndCondition() {
         if (state.phase !== 'playing') return;
-        if (state.matchRule !== 'elimination') return;
+        if (state.matchRule !== 'elimination' && state.matchRule !== 'headshot_only') return;
 
         const aliveBlue = (player.alive ? 1 : 0) + bots.filter(b => b.team === 'ally' && b.alive).length;
         const aliveRed = bots.filter(b => b.team === 'enemy' && b.alive).length;
@@ -3387,6 +3547,9 @@
           detailText = `라운드 킬 스코어: BLUE ${state.blueRoundKills}킬 vs RED ${state.redRoundKills}킬`;
         } else if (state.matchRule === 'zone_control') {
           detailText = `거점 점령도: BLUE ${Math.floor(state.blueZonePct)}% vs RED ${Math.floor(state.redZonePct)}%`;
+        } else if (state.matchRule === 'gun_game') {
+          const { blueTop, redTop } = getTopGunGameStages();
+          detailText = `최고 무기 진화 단계: BLUE ${blueTop}단계 vs RED ${redTop}단계`;
         }
         document.getElementById('round-banner-desc').textContent = matchOver
           ? `최종 스코어 ${state.allyScore} : ${state.enemyScore}로 매치가 종료되었습니다! 로비로 돌아갑니다.`
@@ -3426,7 +3589,7 @@
         document.getElementById('cursor-unlocked-banner').classList.add('hidden');
         document.getElementById('respawn-banner').classList.add('hidden');
         document.getElementById('loadout-overlay').classList.add('hidden');
-        document.getElementById('menu-subtitle').textContent = '1층·2층 복층 헛간 전장 · 3가지 게임 규칙 선택 · 5선승제';
+        document.getElementById('menu-subtitle').textContent = '1층·2층 복층 헛간 전장 · 5가지 게임 규칙 선택 · 5선승제';
         document.getElementById('start-btn').textContent = 'PLAY MATCH (헛간 전장 입장 · 무기 선택)';
         document.getElementById('reset-match-btn').classList.add('hidden');
         document.getElementById('menu-overlay').classList.remove('hidden');
@@ -3444,7 +3607,15 @@
         document.getElementById('round-timer').textContent = '01:30';
 
         spawnRoundEntities();
-        openInArenaWeaponPicker('primary');
+        if (state.matchRule === 'gun_game') {
+          document.getElementById('buy-hint-badge').textContent = '🔫 건 게임: 킬할 때마다 무기가 자동 진화합니다!';
+          if (canvas.requestPointerLock) {
+            try { canvas.requestPointerLock(); } catch (e) {}
+          }
+        } else {
+          document.getElementById('buy-hint-badge').textContent = '[B] 무기 · 탄약 상점 열기';
+          openInArenaWeaponPicker('primary');
+        }
 
         if (state.roundTimerInterval) clearInterval(state.roundTimerInterval);
         state.roundTimerInterval = setInterval(() => {
@@ -3470,6 +3641,13 @@
               }
             } else if (state.matchRule === 'zone_control') {
               endRound(state.blueZonePct >= state.redZonePct ? 'ally' : 'enemy');
+            } else if (state.matchRule === 'gun_game') {
+              const { blueTop, redTop } = getTopGunGameStages();
+              if (blueTop !== redTop) {
+                endRound(blueTop > redTop ? 'ally' : 'enemy');
+              } else {
+                endRound(state.blueRoundKills >= state.redRoundKills ? 'ally' : 'enemy');
+              }
             } else {
               const aliveBlue = (player.alive ? 1 : 0) + bots.filter(b => b.team === 'ally' && b.alive).length;
               const aliveRed = bots.filter(b => b.team === 'enemy' && b.alive).length;
@@ -4093,11 +4271,11 @@
         document.querySelectorAll('.match-rule-btn').forEach(btn => {
           const isSelected = btn.dataset.rule === rule;
           btn.className = isSelected
-            ? 'match-rule-btn p-3 rounded-xl text-left bg-amber-400 text-slate-950 font-extrabold shadow transition cursor-pointer'
-            : 'match-rule-btn p-3 rounded-xl text-left bg-slate-800 text-slate-200 hover:bg-slate-700 font-extrabold transition cursor-pointer';
+            ? 'match-rule-btn p-2.5 rounded-xl text-left bg-amber-400 text-slate-950 font-extrabold shadow transition cursor-pointer'
+            : 'match-rule-btn p-2.5 rounded-xl text-left bg-slate-800 text-slate-200 hover:bg-slate-700 font-extrabold transition cursor-pointer';
           const subDiv = btn.querySelector('div:nth-child(2)');
           if (subDiv) {
-            subDiv.className = isSelected ? 'text-[11px] opacity-85 mt-0.5' : 'text-[11px] text-slate-400 mt-0.5';
+            subDiv.className = isSelected ? 'text-[10px] opacity-85 mt-0.5 leading-snug' : 'text-[10px] text-slate-400 mt-0.5 leading-snug';
           }
         });
         if (broadcast && state.pvpRole === 'host') {
